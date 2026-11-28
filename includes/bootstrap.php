@@ -18,20 +18,30 @@ function pm_log_error(string $msg): string
     @file_put_contents(PM_LOG, '[' . date('d/m/Y H:i:s') . '] [' . $code . '] ' . ($_SERVER['REQUEST_METHOD'] ?? '') . ' ' . ($_SERVER['REQUEST_URI'] ?? '') . ' — ' . $msg . "\n", FILE_APPEND | LOCK_EX);
     return $code;
 }
-function pm_error_page(string $code): void
+function pm_error_page(string $code, string $detail = ''): void
 {
     if (!headers_sent()) http_response_code(500);
+    if ($detail !== '' && defined('PM_STAGING') && PM_STAGING) {
+        // Ambiente de teste: mostra o erro completo (só admins entram aqui)
+        echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0b0b0b;color:#eee;font-family:sans-serif;padding:30px">'
+           . '<div style="background:#f5a524;color:#111;display:inline-block;padding:4px 10px;border-radius:4px;font-weight:800;font-size:12px">AMBIENTE DE TESTE</div>'
+           . '<h2 style="color:#ff5a5a">Erro no código (o site principal não foi afetado)</h2><pre style="white-space:pre-wrap;background:#161616;border:1px solid #333;padding:14px;border-radius:8px;color:#ffb4b4">'
+           . htmlspecialchars($detail) . '</pre><p style="color:#999">Código: ' . htmlspecialchars($code) . '</p></body>';
+        return;
+    }
     echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0b0b0b;color:#eee;font-family:sans-serif;padding:40px;text-align:center">'
        . '<h2 style="color:#e50914">Ops, algo deu errado</h2><p>Código do erro: <b>' . htmlspecialchars($code) . '</b></p>'
        . '<p style="color:#999">O erro foi registrado no painel (Configurações › Sistema).</p><p><a style="color:#e50914" href="javascript:history.back()">Voltar</a></p></body>';
 }
 set_exception_handler(function (Throwable $e) {
-    pm_error_page(pm_log_error(get_class($e) . ': ' . $e->getMessage() . ' em ' . basename($e->getFile()) . ':' . $e->getLine()));
+    $msg = get_class($e) . ': ' . $e->getMessage() . ' em ' . basename($e->getFile()) . ':' . $e->getLine();
+    pm_error_page(pm_log_error($msg), $msg . "\n\n" . $e->getTraceAsString());
 });
 register_shutdown_function(function () {
     $e = error_get_last();
     if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
-        pm_error_page(pm_log_error('Erro fatal: ' . $e['message'] . ' em ' . basename($e['file']) . ':' . $e['line']));
+        $msg = 'Erro fatal: ' . $e['message'] . ' em ' . basename($e['file']) . ':' . $e['line'];
+        pm_error_page(pm_log_error($msg), $msg);
     }
 });
 
@@ -47,6 +57,7 @@ if (!is_file($configFile)) {
     exit;
 }
 $CONFIG = require $configFile;
+define('PM_STAGING', !empty($CONFIG['staging'])); // ambiente de teste (só na cópia)
 
 if (!empty($CONFIG['debug'])) {
     ini_set('display_errors', '1');
@@ -72,7 +83,7 @@ if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.use_only_cookies', '1');
     $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
     if ($secure && !headers_sent()) header('Strict-Transport-Security: max-age=15552000');
-    session_name('pipocamax');
+    session_name(PM_STAGING ? 'pipocamax_teste' : 'pipocamax');
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => BASE_URL === '' ? '/' : BASE_URL . '/',
@@ -120,6 +131,7 @@ require_once __DIR__ . '/continue.php';
 require_once __DIR__ . '/requests.php';
 require_once __DIR__ . '/themes.php';
 require_once __DIR__ . '/community.php';
+require_once __DIR__ . '/staging.php';
 
 try {
     db();
@@ -358,3 +370,4 @@ if ((int)setting('db_version', '1') < 18) {
     set_setting('db_version', '18');
 }
 refresh_current_user();
+staging_gate(); // ambiente de teste: só admin entra

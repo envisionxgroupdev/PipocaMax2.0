@@ -36,6 +36,7 @@ function domain_request_https(): bool
 function domain_main(): string
 {
     if (is_file(DOMAIN_KILL_FILE)) return '';
+    if (defined('PM_STAGING') && PM_STAGING) return ''; // ambiente de teste fica no próprio endereço
     return setting('domain_active') === '1' ? domain_clean((string)setting('domain_main')) : '';
 }
 
