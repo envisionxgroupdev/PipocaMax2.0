@@ -660,3 +660,13 @@ body.ann-has-bottom { padding-bottom: var(--ann-b, 0px); }
   .tg-band .tg-btn { width: 100%; justify-content: center; }
   .tg-line { font-size: 13px; }
 }
+
+/* Login: lembrar de mim e mostrar senha */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 46px; width: 100%; }
+.pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; background: none; color: #8c8c8c; display: grid; place-items: center; cursor: pointer; border-radius: 6px; }
+.pw-eye:hover, .pw-eye.on { color: #fff; }
+.check-row { display: flex; gap: 10px; align-items: flex-start; margin: 2px 0 16px; cursor: pointer; }
+.check-row input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--red); flex: none; }
+.check-row b { display: block; font-size: 14px; font-weight: 600; }
+.check-row small { display: block; color: var(--muted); font-size: 12px; line-height: 1.4; margin-top: 2px; }

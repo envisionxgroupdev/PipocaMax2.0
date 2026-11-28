@@ -23,6 +23,9 @@ if (is_post()) {
             q('UPDATE users SET password = ? WHERE id = ?', [$newHash, $u['id']]);
             session_regenerate_id(true);
             $_SESSION['pwh'] = pw_fingerprint($newHash); // esta sessão continua; as outras caem
+            $had = isset($_COOKIE[REMEMBER_COOKIE]);
+            remember_forget((int)$u['id']); // os outros aparelhos lembrados saem
+            if ($had) remember_issue((int)$u['id']); // este continua lembrado
         }
         flash('success', 'Dados atualizados.');
         redirect('conta.php');

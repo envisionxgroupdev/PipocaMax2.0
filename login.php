@@ -32,6 +32,7 @@ if (is_post()) {
             }
             login_reset();
             login_user($u);
+            if (isset($_POST['lembrar'])) remember_issue((int)$u['id']);
             if (setting('maintenance') === '1' && $u['role'] !== 'admin') {
                 logout_user();
                 session_start();
@@ -48,13 +49,18 @@ $bodyClass = 'auth-page';
 require __DIR__ . '/includes/header.php';
 ?>
 <div class="auth">
-  <form class="auth-box" method="post">
+  <form class="auth-box" method="post" data-login-form>
     <?= csrf_field() ?>
     <input type="hidden" name="voltar" value="<?= e($back) ?>">
     <h1>Entrar</h1>
     <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
-    <label class="field"><span>E-mail</span><input type="email" name="email" value="<?= e($email) ?>" required autocomplete="email" autofocus></label>
-    <label class="field"><span>Senha</span><input type="password" name="senha" required autocomplete="current-password"></label>
+    <label class="field"><span>E-mail</span><input type="email" name="email" id="login-email" value="<?= e($email) ?>" required autocomplete="username" autofocus></label>
+    <label class="field"><span>Senha</span>
+      <span class="pw-wrap"><input type="password" name="senha" id="login-senha" required autocomplete="current-password">
+        <button type="button" class="pw-eye" data-pw-eye aria-label="Mostrar senha" title="Mostrar senha"><?= icon('eye') ?></button></span>
+    </label>
+    <label class="check-row"><input type="checkbox" name="lembrar" value="1" <?= !is_post() || isset($_POST['lembrar']) ? 'checked' : '' ?> data-remember>
+      <span><b>Lembrar de mim</b><small>Continua conectado neste aparelho por 30 dias e guarda seu e-mail. Não marque em computador dos outros.</small></span></label>
     <?= captcha_widget('login') ?>
     <button class="btn btn-red btn-block">Entrar</button>
     <?php if (setting('allow_register') === '1'): ?>

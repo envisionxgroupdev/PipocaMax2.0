@@ -66,7 +66,7 @@ require __DIR__ . '/includes/header.php';
     <h1>Criar conta</h1>
     <?php foreach ($errors as $er): ?><div class="alert alert-error"><?= e($er) ?></div><?php endforeach; ?>
     <label class="field"><span>Nome</span><input name="nome" value="<?= e($name) ?>" required maxlength="120" autocomplete="name"></label>
-    <label class="field"><span>E-mail</span><input type="email" name="email" value="<?= e($email) ?>" required autocomplete="email"></label>
+    <label class="field"><span>E-mail</span><input type="email" name="email" value="<?= e($email) ?>" required autocomplete="username"></label>
     <label class="field"><span>Senha</span><input type="password" name="senha" required minlength="8" autocomplete="new-password"></label>
     <label class="field"><span>Repita a senha</span><input type="password" name="senha2" required minlength="8" autocomplete="new-password"></label>
     <?= honeypot_field() ?>

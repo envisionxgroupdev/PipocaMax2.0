@@ -602,6 +602,31 @@
     });
   }
 
+  /* ---------- Login: lembrar e-mail e mostrar senha ---------- */
+  var lf = $('[data-login-form]');
+  if (lf) {
+    var le = $('#login-email', lf), rm = $('[data-remember]', lf);
+    try {
+      var saved = localStorage.getItem('pm_login_email');
+      if (saved && le && !le.value) { le.value = saved; var ps = $('#login-senha', lf); if (ps) ps.focus(); }
+    } catch (e) {}
+    lf.addEventListener('submit', function () {
+      try {
+        if (rm && rm.checked && le.value) localStorage.setItem('pm_login_email', le.value.trim().toLowerCase());
+        else localStorage.removeItem('pm_login_email');
+      } catch (e) {}
+    });
+  }
+  $$('[data-pw-eye]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var i = b.parentNode.querySelector('input');
+      var show = i.type === 'password';
+      i.type = show ? 'text' : 'password';
+      b.classList.toggle('on', show);
+      b.setAttribute('aria-label', show ? 'Esconder senha' : 'Mostrar senha'); b.title = b.getAttribute('aria-label');
+    });
+  });
+
   /* ---------- Pedidos ---------- */
   var reqPage = $('[data-req]');
   if (reqPage) {

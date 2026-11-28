@@ -339,4 +339,22 @@ if ((int)setting('db_version', '1') < 17) {
     try { q('ALTER TABLE notifications ADD KEY idx_user (user_id)'); } catch (Throwable $e) { }
     set_setting('db_version', '17');
 }
+if ((int)setting('db_version', '1') < 18) {
+    // "Lembrar de mim" no login
+    q("CREATE TABLE IF NOT EXISTS remember_tokens (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id INT UNSIGNED NOT NULL,
+        selector CHAR(18) NOT NULL,
+        token_hash CHAR(64) NOT NULL,
+        pwh CHAR(24) NOT NULL,
+        ua VARCHAR(190) NULL,
+        expires_at DATETIME NOT NULL,
+        created_at DATETIME NOT NULL,
+        last_used DATETIME NOT NULL,
+        UNIQUE KEY uq_selector (selector),
+        KEY idx_user (user_id),
+        CONSTRAINT fk_rt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    set_setting('db_version', '18');
+}
 refresh_current_user();
