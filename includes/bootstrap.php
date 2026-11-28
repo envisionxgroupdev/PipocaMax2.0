@@ -34,6 +34,16 @@ function pm_error_page(string $code, string $detail = ''): void
        . '<p style="color:#999">O erro foi registrado no painel (Configurações › Sistema).</p><p><a style="color:#e50914" href="javascript:history.back()">Voltar</a></p></body>';
 }
 set_exception_handler(function (Throwable $e) {
+    if (class_exists('StagingReadOnly', false) && $e instanceof StagingReadOnly) {
+        if (!headers_sent()) http_response_code(409);
+        $ajax = str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'json') || str_contains((string)($_SERVER['SCRIPT_NAME'] ?? ''), 'api.php') || str_contains((string)($_SERVER['SCRIPT_NAME'] ?? ''), 'ajax.php');
+        if ($ajax) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE); return; }
+        echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0b0b0b;color:#eee;font-family:sans-serif;padding:30px;max-width:700px;margin:auto">'
+           . '<div style="background:#f5a524;color:#111;display:inline-block;padding:4px 10px;border-radius:4px;font-weight:800;font-size:12px">AMBIENTE DE TESTE</div>'
+           . '<h2>Ação bloqueada para proteger o site principal</h2><p style="color:#ccc;line-height:1.5">' . htmlspecialchars($e->getMessage()) . '</p>'
+           . '<p><a style="color:#f5a524" href="javascript:history.back()">‹ Voltar</a></p></body>';
+        return;
+    }
     $msg = get_class($e) . ': ' . $e->getMessage() . ' em ' . basename($e->getFile()) . ':' . $e->getLine();
     pm_error_page(pm_log_error($msg), $msg . "\n\n" . $e->getTraceAsString());
 });
@@ -58,6 +68,9 @@ if (!is_file($configFile)) {
 }
 $CONFIG = require $configFile;
 define('PM_STAGING', !empty($CONFIG['staging'])); // ambiente de teste (só na cópia)
+// Sem banco próprio (padrão): usa o banco do site principal, mas só lê. Configurações vão para staging_settings.
+define('PM_STAGING_SHARED', PM_STAGING && ($CONFIG['staging'] ?? '') !== 'banco-proprio');
+$GLOBALS['PM_ALLOW_WRITE'] = false;
 
 if (!empty($CONFIG['debug'])) {
     ini_set('display_errors', '1');
@@ -145,7 +158,11 @@ try {
     exit;
 }
 
+if (PM_STAGING_SHARED) {
+    try { q('CREATE TABLE IF NOT EXISTS staging_settings (`key` VARCHAR(100) NOT NULL PRIMARY KEY, `value` MEDIUMTEXT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'); } catch (Throwable $e) {}
+}
 load_settings();
+$GLOBALS['PM_ALLOW_WRITE'] = true; // migrações (são sempre só de acrescentar)
 domain_enforce(); // domínio oficial + HTTPS (Painel › Domínio)
 // Atualiza o banco automaticamente quando sai versão nova
 if ((int)setting('db_version', '1') < 2) {
@@ -369,5 +386,6 @@ if ((int)setting('db_version', '1') < 18) {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     set_setting('db_version', '18');
 }
+$GLOBALS['PM_ALLOW_WRITE'] = false;
 refresh_current_user();
 staging_gate(); // ambiente de teste: só admin entra

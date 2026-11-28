@@ -1,7 +1,10 @@
 <?php
 /**
- * Ambiente de teste (cópia do site em outro endereço, ex.: teste.pipocamax.im).
+ * Ambiente de teste: cópia do código numa pasta (pipocamax.im/teste), usando o MESMO banco do site principal.
  * Liga colocando 'staging' => true no config.php DA CÓPIA. O site principal nunca liga isso.
+ *  - Mesmo banco: só lê os dados. Configurações mudadas no teste ficam na tabela staging_settings (o principal não vê).
+ *    Títulos, players, usuários etc. ficam bloqueados no teste (mexa no painel do principal).
+ *  - 'staging' => 'banco-proprio' (cópia com banco separado) libera tudo.
  *  - Só administradores entram (o público vê "Área restrita").
  *  - Google não indexa (noindex + robots.txt bloqueando tudo).
  *  - Sem anúncios, sem códigos de terceiros (Analytics etc.) e sem redirecionar para o domínio principal.
@@ -50,7 +53,7 @@ function staging_bar(): string
     return '<div class="staging-bar"><b>AMBIENTE DE TESTE</b><span>O público não vê esta versão. Pode testar à vontade.</span>'
         . ($live ? '<a href="' . e($live) . '" target="_blank" rel="noopener">Abrir site principal ›</a>' : '') . '</div>'
         . '<style>.staging-bar{position:sticky;top:0;z-index:9999;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:7px 12px;background:#f5a524;color:#111;font:600 13px/1.3 system-ui,sans-serif;text-align:center}'
-        . '.staging-bar b{letter-spacing:.06em}.staging-bar a{color:#111;text-decoration:underline}.staging-bar~.topbar,.staging-bar~#topbar{top:32px}@media(max-width:600px){.staging-bar span{display:none}}</style>';
+        . '.staging-bar b{letter-spacing:.06em}.staging-bar a{color:#111;text-decoration:underline}.staging-bar~.topbar,.staging-bar~#topbar{top:32px}.staging-bar~.side{top:32px}.staging-bar~.main .top,.staging-bar~* .top{top:32px}@media(max-width:600px){.staging-bar span{display:none}}</style>';
 }
 
 /** Quando o código deste ambiente foi atualizado pela última vez */
