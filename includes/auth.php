@@ -57,7 +57,7 @@ function login_user(array $user): void
  * O cookie guarda só um código aleatório (nunca a senha). No banco fica apenas o hash desse código.
  * A cada uso o código é trocado; se a senha da conta mudar, todos os aparelhos lembrados saem.
  */
-define('REMEMBER_COOKIE', defined('PM_STAGING') && PM_STAGING ? 'pm_rem_teste' : 'pm_rem');
+const REMEMBER_COOKIE = 'pm_rem';
 const REMEMBER_DAYS = 30;
 
 function remember_cookie_set(string $value, int $expires): void

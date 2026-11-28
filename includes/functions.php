@@ -11,13 +11,6 @@ function load_settings(): void
     foreach ($rows as $r) {
         $GLOBALS['PM_SETTINGS'][$r['key']] = $r['value'];
     }
-    // Ambiente de teste no mesmo banco: as configurações mudadas no teste ficam numa tabela à parte
-    if (defined('PM_STAGING_SHARED') && PM_STAGING_SHARED) {
-        try {
-            foreach (q_all('SELECT `key`, `value` FROM staging_settings') as $r) $GLOBALS['PM_SETTINGS'][$r['key']] = $r['value'];
-        } catch (Throwable $e) {
-        }
-    }
 }
 
 function setting(string $key, $default = '')
@@ -27,12 +20,6 @@ function setting(string $key, $default = '')
 
 function set_setting(string $key, $value): void
 {
-    if (defined('PM_STAGING_SHARED') && PM_STAGING_SHARED && $key !== 'db_version') {
-        // Ambiente de teste: não mexe na configuração do site principal
-        q('INSERT INTO staging_settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)', [$key, (string)$value]);
-        $GLOBALS['PM_SETTINGS'][$key] = (string)$value;
-        return;
-    }
     q('INSERT INTO settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)', [$key, (string)$value]);
     $GLOBALS['PM_SETTINGS'][$key] = (string)$value;
 }

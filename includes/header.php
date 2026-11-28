@@ -70,7 +70,6 @@ $nav = [
 <?= custom_code('head') ?>
 </head>
 <body class="<?= e(trim(($bodyClass ?? '') . ' ' . theme_body_class() . (tg_on('float') ? ' tg-float-on' : ''))) ?>">
-<?= staging_bar() ?>
 <?= custom_code('body') ?>
 <?php $annList = ann_active(); if (!empty($annList['top'])): ?>
 <?= ann_render($annList['top']) ?>

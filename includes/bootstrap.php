@@ -18,40 +18,20 @@ function pm_log_error(string $msg): string
     @file_put_contents(PM_LOG, '[' . date('d/m/Y H:i:s') . '] [' . $code . '] ' . ($_SERVER['REQUEST_METHOD'] ?? '') . ' ' . ($_SERVER['REQUEST_URI'] ?? '') . ' — ' . $msg . "\n", FILE_APPEND | LOCK_EX);
     return $code;
 }
-function pm_error_page(string $code, string $detail = ''): void
+function pm_error_page(string $code): void
 {
     if (!headers_sent()) http_response_code(500);
-    if ($detail !== '' && defined('PM_STAGING') && PM_STAGING) {
-        // Ambiente de teste: mostra o erro completo (só admins entram aqui)
-        echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0b0b0b;color:#eee;font-family:sans-serif;padding:30px">'
-           . '<div style="background:#f5a524;color:#111;display:inline-block;padding:4px 10px;border-radius:4px;font-weight:800;font-size:12px">AMBIENTE DE TESTE</div>'
-           . '<h2 style="color:#ff5a5a">Erro no código (o site principal não foi afetado)</h2><pre style="white-space:pre-wrap;background:#161616;border:1px solid #333;padding:14px;border-radius:8px;color:#ffb4b4">'
-           . htmlspecialchars($detail) . '</pre><p style="color:#999">Código: ' . htmlspecialchars($code) . '</p></body>';
-        return;
-    }
     echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0b0b0b;color:#eee;font-family:sans-serif;padding:40px;text-align:center">'
        . '<h2 style="color:#e50914">Ops, algo deu errado</h2><p>Código do erro: <b>' . htmlspecialchars($code) . '</b></p>'
        . '<p style="color:#999">O erro foi registrado no painel (Configurações › Sistema).</p><p><a style="color:#e50914" href="javascript:history.back()">Voltar</a></p></body>';
 }
 set_exception_handler(function (Throwable $e) {
-    if (class_exists('StagingReadOnly', false) && $e instanceof StagingReadOnly) {
-        if (!headers_sent()) http_response_code(409);
-        $ajax = str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'json') || str_contains((string)($_SERVER['SCRIPT_NAME'] ?? ''), 'api.php') || str_contains((string)($_SERVER['SCRIPT_NAME'] ?? ''), 'ajax.php');
-        if ($ajax) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['error' => $e->getMessage()], JSON_UNESCAPED_UNICODE); return; }
-        echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0b0b0b;color:#eee;font-family:sans-serif;padding:30px;max-width:700px;margin:auto">'
-           . '<div style="background:#f5a524;color:#111;display:inline-block;padding:4px 10px;border-radius:4px;font-weight:800;font-size:12px">AMBIENTE DE TESTE</div>'
-           . '<h2>Ação bloqueada para proteger o site principal</h2><p style="color:#ccc;line-height:1.5">' . htmlspecialchars($e->getMessage()) . '</p>'
-           . '<p><a style="color:#f5a524" href="javascript:history.back()">‹ Voltar</a></p></body>';
-        return;
-    }
-    $msg = get_class($e) . ': ' . $e->getMessage() . ' em ' . basename($e->getFile()) . ':' . $e->getLine();
-    pm_error_page(pm_log_error($msg), $msg . "\n\n" . $e->getTraceAsString());
+    pm_error_page(pm_log_error(get_class($e) . ': ' . $e->getMessage() . ' em ' . basename($e->getFile()) . ':' . $e->getLine()));
 });
 register_shutdown_function(function () {
     $e = error_get_last();
     if ($e && in_array($e['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
-        $msg = 'Erro fatal: ' . $e['message'] . ' em ' . basename($e['file']) . ':' . $e['line'];
-        pm_error_page(pm_log_error($msg), $msg);
+        pm_error_page(pm_log_error('Erro fatal: ' . $e['message'] . ' em ' . basename($e['file']) . ':' . $e['line']));
     }
 });
 
@@ -67,10 +47,6 @@ if (!is_file($configFile)) {
     exit;
 }
 $CONFIG = require $configFile;
-define('PM_STAGING', !empty($CONFIG['staging'])); // ambiente de teste (só na cópia)
-// Sem banco próprio (padrão): usa o banco do site principal, mas só lê. Configurações vão para staging_settings.
-define('PM_STAGING_SHARED', PM_STAGING && ($CONFIG['staging'] ?? '') !== 'banco-proprio');
-$GLOBALS['PM_ALLOW_WRITE'] = false;
 
 if (!empty($CONFIG['debug'])) {
     ini_set('display_errors', '1');
@@ -96,7 +72,7 @@ if (session_status() === PHP_SESSION_NONE) {
     ini_set('session.use_only_cookies', '1');
     $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
     if ($secure && !headers_sent()) header('Strict-Transport-Security: max-age=15552000');
-    session_name(PM_STAGING ? 'pipocamax_teste' : 'pipocamax');
+    session_name('pipocamax');
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => BASE_URL === '' ? '/' : BASE_URL . '/',
@@ -144,7 +120,6 @@ require_once __DIR__ . '/continue.php';
 require_once __DIR__ . '/requests.php';
 require_once __DIR__ . '/themes.php';
 require_once __DIR__ . '/community.php';
-require_once __DIR__ . '/staging.php';
 
 try {
     db();
@@ -158,11 +133,7 @@ try {
     exit;
 }
 
-if (PM_STAGING_SHARED) {
-    try { q('CREATE TABLE IF NOT EXISTS staging_settings (`key` VARCHAR(100) NOT NULL PRIMARY KEY, `value` MEDIUMTEXT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'); } catch (Throwable $e) {}
-}
 load_settings();
-$GLOBALS['PM_ALLOW_WRITE'] = true; // migrações (são sempre só de acrescentar)
 domain_enforce(); // domínio oficial + HTTPS (Painel › Domínio)
 // Atualiza o banco automaticamente quando sai versão nova
 if ((int)setting('db_version', '1') < 2) {
@@ -386,6 +357,4 @@ if ((int)setting('db_version', '1') < 18) {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     set_setting('db_version', '18');
 }
-$GLOBALS['PM_ALLOW_WRITE'] = false;
 refresh_current_user();
-staging_gate(); // ambiente de teste: só admin entra

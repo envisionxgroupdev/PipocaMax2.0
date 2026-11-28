@@ -8,6 +8,5 @@ if (setting('maintenance') === '1') {
     exit;
 }
 header('Content-Type: text/plain; charset=utf-8');
-if (is_staging()) { echo "# Ambiente de teste\nUser-agent: *\nDisallow: /\n"; exit; }
 header('Cache-Control: public, max-age=3600');
 echo robots_build();

@@ -20,7 +20,7 @@ function ads_visible(): bool
 
 function ad_slot(string $name): string
 {
-    if (setting('ad_' . $name . '_on') !== '1' || !ads_visible() || is_staging()) return '';
+    if (setting('ad_' . $name . '_on') !== '1' || !ads_visible()) return '';
     $code = (string)setting('ad_' . $name);
     if (trim($code) === '') return '';
     $dev = setting('ad_' . $name . '_dev', 'all');
@@ -29,7 +29,7 @@ function ad_slot(string $name): string
 
 function custom_code(string $where): string
 {
-    if (setting('code_' . $where . '_on', '1') !== '1' || is_staging()) return ''; // teste não conta visita no Analytics
+    if (setting('code_' . $where . '_on', '1') !== '1') return '';
     if (setting('code_skip_admin') === '1' && is_admin()) return '';
     return (string)setting('code_' . $where);
 }

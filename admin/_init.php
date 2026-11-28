@@ -24,7 +24,6 @@ function admin_header(string $title, string $active = ''): void
         ['avisos', 'avisos.php', 'Avisos (banners)', 'flag'],
         ['temas', 'temas.php', 'Temas', 'snow'],
         ['telegram', 'telegram.php', 'Telegram', 'send'],
-        ['teste', 'teste.php', is_staging() ? 'Ambiente de teste (aqui)' : 'Ambiente de teste', 'shield'],
         ['notificacoes', 'notificacoes.php', 'Notificações', 'bell'],
         ['videojs', 'videojs.php', 'Player próprio', 'play'],
         ['usuarios', 'usuarios.php', 'Usuários', 'users'],
@@ -46,7 +45,6 @@ function admin_header(string $title, string $active = ''): void
 <link rel="stylesheet" href="<?= e(asset('css/admin.css')) ?>">
 </head>
 <body>
-<?= staging_bar() ?>
 <aside class="side" id="side">
   <div class="side-head"><?= logo_html() ?><span class="side-badge">ADMIN</span></div>
   <nav class="side-nav">

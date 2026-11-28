@@ -747,15 +747,3 @@ body.ann-has-bottom { padding-bottom: var(--ann-b, 0px); }
   .theme-head .btn { width: 100%; justify-content: center; }
   .theme-modes { grid-template-columns: 1fr; }
 }
-
-/* Ambiente de teste */
-.st-tag { display: inline-block; background: #f5a524; color: #111; font-weight: 800; font-size: 11px; letter-spacing: .08em; padding: 4px 9px; border-radius: 4px; }
-.st-here h2, .st-h { margin: 10px 0 8px; font-size: 20px; }
-.st-here p { color: #ccc; line-height: 1.55; max-width: 760px; }
-.st-facts { list-style: none; padding: 0; margin: 14px 0 18px; display: grid; gap: 6px; font-size: 14px; color: #ccc; }
-.st-url { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-top: 12px; }
-.st-url .field { flex: 1; min-width: 240px; margin: 0; }
-.st-flow, .st-steps { margin: 6px 0 0; padding-left: 22px; display: grid; gap: 10px; line-height: 1.55; color: #ddd; }
-.st-steps li::marker, .st-flow li::marker { color: var(--red, #e50914); font-weight: 800; }
-.st-code { background: #111; border: 1px solid #333; border-radius: 6px; padding: 8px 12px; margin: 8px 0 4px; color: #7ee787; font-size: 13px; width: max-content; max-width: 100%; overflow-x: auto; }
-code { background: rgba(255,255,255,.07); padding: 1px 6px; border-radius: 4px; font-size: .92em; }
