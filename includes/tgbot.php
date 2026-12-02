@@ -308,7 +308,10 @@ function tgbot_emoji(string $type): string
 function tgbot_handle_message(array $m): ?array
 {
     $text = trim((string)($m['text'] ?? ''));
-    if ($text === '' || !empty($m['from']['is_bot'])) return null;
+    if ($text === '') return null;
+    // Ignora outros robôs, mas não o admin anônimo (quem escreve "como o grupo" aparece como GroupAnonymousBot)
+    $anon = !empty($m['sender_chat']) || (int)($m['from']['id'] ?? 0) === 1087968824;
+    if (!empty($m['from']['is_bot']) && !$anon) return null;
     $chat = $m['chat'] ?? [];
     $private = ($chat['type'] ?? '') === 'private';
     $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
