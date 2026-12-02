@@ -157,6 +157,7 @@ switch ($action) {
         if (time() - $last < 30 || sec_count('report', 3600) >= 10) {
             json_out(['error' => 'Aguarde alguns segundos antes de enviar outro aviso.'], 429);
         }
+        if ($cp = captcha_check('report')) json_out(['error' => $cp, 'captcha' => true], 422);
         $msg = mb_substr(trim(in_str('message') . (in_str('details') !== '' ? ' — ' . in_str('details') : '')), 0, 500);
         if ($msg === '') json_out(['error' => 'Descreva o problema.'], 422);
         $cid = in_int('content_id') ?: null;

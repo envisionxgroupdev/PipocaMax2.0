@@ -9,7 +9,7 @@ if (is_post()) {
     try {
         if ($action === 'save') {
             $d = sec_defaults();
-            foreach (['honeypot', 'block_disposable', 'check_mx', 'block_common_pass', 'captcha_login', 'cloudflare'] as $k) $cfg[$k] = !empty($_POST[$k]) ? 1 : 0;
+            foreach (['honeypot', 'block_disposable', 'check_mx', 'block_common_pass', 'captcha_login', 'captcha_report', 'cloudflare'] as $k) $cfg[$k] = !empty($_POST[$k]) ? 1 : 0;
             $cfg['reg_per_ip_day'] = max(0, min(50, in_int('reg_per_ip_day', $d['reg_per_ip_day'])));
             $cfg['reg_tries_hour'] = max(1, min(200, in_int('reg_tries_hour', $d['reg_tries_hour'])));
             $cfg['login_max'] = max(3, min(50, in_int('login_max', $d['login_max'])));
@@ -115,6 +115,7 @@ admin_header('Segurança', 'seguranca');
   </div>
   <p class="muted small" data-captcha-keys>Pegue as chaves grátis em: Turnstile — <b>dash.cloudflare.com › Turnstile</b>; reCAPTCHA — <b>google.com/recaptcha/admin</b> (tipo v2 "caixa de seleção"); hCaptcha — <b>dashboard.hcaptcha.com</b>. Coloque o domínio <b><?= e($_SERVER['HTTP_HOST'] ?? '') ?></b>.</p>
   <?php $tog('captcha_login', 'Pedir CAPTCHA também no login', 'Além do cadastro. O limite de senhas erradas já protege o login.'); ?>
+  <?php $tog('captcha_report', 'Pedir CAPTCHA no “Reportar problema”', 'Evita robôs enchendo a lista de reportes. Só carrega quando a pessoa abre a janela, não pesa a página.'); ?>
 
   <h3 class="sub-title">E-mail e senha</h3>
   <?php

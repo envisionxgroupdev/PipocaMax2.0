@@ -782,19 +782,57 @@
     });
   }
 
+  /* CAPTCHA (Cloudflare Turnstile, reCAPTCHA ou hCaptcha) que só carrega quando a janela abre */
+  var capWid = null;
+  var capRender = function (box) {
+    if (!box || box.dataset.done) return;
+    box.dataset.done = '1';
+    var p = box.dataset.provider, key = box.dataset.sitekey;
+    var src = { turnstile: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=pmCapReady',
+      recaptcha: 'https://www.google.com/recaptcha/api.js?render=explicit&hl=pt-BR&onload=pmCapReady',
+      hcaptcha: 'https://js.hcaptcha.com/1/api.js?render=explicit&hl=pt&onload=pmCapReady' }[p];
+    if (!src) return;
+    window.pmCapReady = function () {
+      var lib = { turnstile: window.turnstile, recaptcha: window.grecaptcha, hcaptcha: window.hcaptcha }[p];
+      var opt = { sitekey: key, theme: 'dark' };
+      if (p === 'turnstile') opt.language = 'pt-br';
+      try { capWid = lib.render(box, opt); } catch (e) {}
+    };
+    var s = document.createElement('script'); s.src = src; s.async = true; document.head.appendChild(s);
+  };
+  var capReset = function (box) {
+    if (!box || capWid === null) return;
+    var lib = { turnstile: window.turnstile, recaptcha: window.grecaptcha, hcaptcha: window.hcaptcha }[box.dataset.provider];
+    try { lib.reset(capWid); } catch (e) {}
+  };
+
   $$('[data-report]').forEach(function (b) {
-    b.addEventListener('click', function () { var m = $('#report-modal'); if (m) openModal(m); });
+    b.addEventListener('click', function () {
+      var m = $('#report-modal');
+      if (!m) return;
+      openModal(m);
+      capRender($('[data-captcha-lazy]', m));
+    });
   });
   var rf = $('[data-report-form]');
   if (rf) rf.addEventListener('submit', function (ev) {
     ev.preventDefault();
+    var cap = $('[data-captcha-lazy]', rf);
     var data = {};
     new FormData(rf).forEach(function (v, k) { data[k] = v; });
+    if (cap && !(data['cf-turnstile-response'] || data['g-recaptcha-response'] || data['h-captcha-response'])) {
+      toast('Confirme que você não é um robô.');
+      return;
+    }
+    var btn = $('button.btn-red', rf); if (btn) btn.disabled = true;
     post('report', data).then(function (j) {
+      if (btn) btn.disabled = false;
+      capReset(cap); // cada código do CAPTCHA vale uma vez só
       if (j.error) { toast(j.error); return; }
       closeModal($('#report-modal'));
+      rf.reset();
       toast('Obrigado! Vamos verificar.');
-    });
+    }).catch(function () { if (btn) btn.disabled = false; capReset(cap); toast('Não deu certo agora. Tente de novo.'); });
   });
 
   // Rolar até o player

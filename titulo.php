@@ -297,6 +297,7 @@ $shareLogos = [
         </select>
       </label>
       <label class="field"><span>Detalhes (opcional)</span><input name="details" maxlength="300"></label>
+      <?= captcha_widget_lazy('report') ?>
       <button class="btn btn-red btn-block">Enviar</button>
     </form>
   </div>

@@ -20,6 +20,7 @@ function sec_defaults(): array
         'captcha' => 'none',          // none | turnstile | recaptcha | hcaptcha
         'captcha_site' => '',
         'captcha_login' => 0,         // pedir CAPTCHA também no login
+        'captcha_report' => 1,        // pedir CAPTCHA no "Reportar problema"
         'cloudflare' => 0,            // site atrás do Cloudflare: usa o IP real do visitante
         'extra_domains' => '',        // mais domínios bloqueados (um por linha)
         'blocked_ips' => '',          // IPs bloqueados (um por linha; aceita 1.2.3.* e 1.2.3.0/24)
@@ -118,7 +119,14 @@ function captcha_on(string $where): bool
 {
     $p = sec('captcha');
     if (!in_array($p, ['turnstile', 'recaptcha', 'hcaptcha'], true) || sec('captcha_site') === '' || (string)setting('security_captcha_secret') === '') return false;
-    return $where === 'register' || ($where === 'login' && sec('captcha_login'));
+    return $where === 'register' || ($where === 'login' && sec('captcha_login')) || ($where === 'report' && sec('captcha_report'));
+}
+
+/** CAPTCHA que só carrega quando aparece (ex.: dentro da janela de reportar), para não pesar a página */
+function captcha_widget_lazy(string $where): string
+{
+    if (!captcha_on($where)) return '';
+    return '<div class="captcha-box" data-captcha-lazy data-provider="' . e(sec('captcha')) . '" data-sitekey="' . e(sec('captcha_site')) . '"></div>';
 }
 
 function captcha_widget(string $where): string
