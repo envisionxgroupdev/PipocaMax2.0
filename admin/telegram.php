@@ -214,7 +214,7 @@ $chatUser = ltrim(tgbot_chat(), '@');
   </div>
 </form>
 
-<?php if ($tok): $searchOn = setting('tgbot_search') === '1'; $st = $searchOn ? tgbot_search_status() : null; $bot = (string)setting('tgbot_username'); ?>
+<?php $searchOn = setting('tgbot_search') === '1'; $st = $searchOn && $tok ? tgbot_search_status() : null; $bot = (string)setting('tgbot_username'); ?>
 <form method="post" class="panel" id="busca">
   <?= csrf_field() ?><input type="hidden" name="form" value="bot">
   <div class="tgb-top">
@@ -236,12 +236,14 @@ $chatUser = ltrim(tgbot_chat(), '@');
     <?php elseif (!$st['ok']): ?><p class="tgb-warn">⚠️ A busca está desligada no Telegram. Clique em <b>Ligar a busca</b> de novo.</p><?php endif; ?>
   <?php endif; ?>
   <p class="muted small">Para a busca com <code>@<?= e($bot ?: 'SeuRobo') ?> nome</code> funcionar em qualquer conversa: no <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> mande <code>/setinline</code>, escolha o robô e escreva <i>Buscar filme ou série…</i>.</p>
+  <?php if (!$tok): ?><p class="tgb-warn">Primeiro cole o <b>token do robô</b> lá em cima (Robô de postagens) e clique em <b>Salvar robô</b>. Depois volte aqui e ligue a busca.</p><?php endif; ?>
   <div class="tgb-actions">
-    <button class="btn <?= $searchOn ? '' : 'btn-red' ?> btn-lg" name="act" value="search_on" data-loading="Ligando…"><?= icon('search') ?> <?= $searchOn ? 'Ligar a busca de novo' : 'Ligar a busca' ?></button>
+    <button class="btn <?= $searchOn ? '' : 'btn-red' ?> btn-lg" name="act" value="search_on" data-loading="Ligando…" <?= $tok ? '' : 'disabled' ?>><?= icon('search') ?> <?= $searchOn ? 'Ligar a busca de novo' : 'Ligar a busca' ?></button>
     <?php if ($searchOn): ?><button class="btn btn-lg" name="act" value="search_off">Desligar a busca</button><?php endif; ?>
   </div>
 </form>
 
+<?php if ($tok): ?>
 <div class="panel">
   <div class="tgb-q-head">
     <h3 class="sub-title" style="margin:0">Fila e últimos posts</h3>
