@@ -74,7 +74,7 @@ function tgbot_call(string $method, array $data): array
     $ch = curl_init(tgbot_api_base() . '/bot' . $token . '/' . $method);
     curl_setopt_array($ch, [
         CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => json_encode($data, JSON_UNESCAPED_UNICODE),
+        CURLOPT_POSTFIELDS => $data ? json_encode($data, JSON_UNESCAPED_UNICODE) : '{}',
         CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CONNECTTIMEOUT => 8,
@@ -266,4 +266,191 @@ if (PHP_SAPI !== 'cli') {
     register_shutdown_function(function () {
         try { tgbot_maybe_on_visit(); } catch (Throwable $e) {}
     });
+}
+
+/* ======================================================================
+ * Busca pelo robô: /buscar no grupo, qualquer texto no privado e @robô nome em qualquer conversa.
+ * O Telegram avisa o site (tgwebhook.php) e a resposta vai na própria resposta do aviso (rápido, sem chamada extra).
+ * ==================================================================== */
+
+function tgbot_search(string $term, int $limit = 6): array
+{
+    $term = trim(mb_substr(preg_replace('/\s+/u', ' ', $term), 0, 60));
+    if (mb_strlen($term) < 2) return [];
+    $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%';
+    return q_all(
+        "SELECT id, type, title, slug, poster, backdrop, year, rating, genres FROM contents
+         WHERE status = 'published' AND (title LIKE ? OR original_title LIKE ?)
+         ORDER BY (title LIKE ?) DESC, views DESC LIMIT " . max(1, min(20, $limit)),
+        [$like, $like, str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term) . '%']
+    );
+}
+
+/** Link do título para o Telegram (funciona também no cron) */
+function tgbot_link(array $c): string
+{
+    $base = (string)setting('tgbot_base');
+    return $base !== '' ? rtrim($base, '/') . content_url($c) : site_url(content_url($c));
+}
+
+function tgbot_site_link(string $path = ''): string
+{
+    $base = (string)setting('tgbot_base');
+    return $base !== '' ? rtrim($base, '/') . url($path) : site_url(url($path));
+}
+
+function tgbot_emoji(string $type): string
+{
+    return ['movie' => '🎬', 'series' => '📺', 'anime' => '🍥'][$type] ?? '🎬';
+}
+
+/** Monta a resposta para uma mensagem recebida (ou null para ignorar) */
+function tgbot_handle_message(array $m): ?array
+{
+    $text = trim((string)($m['text'] ?? ''));
+    if ($text === '' || !empty($m['from']['is_bot'])) return null;
+    $chat = $m['chat'] ?? [];
+    $private = ($chat['type'] ?? '') === 'private';
+    $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+
+    // Comando (/buscar@Robo termo → buscar, termo)
+    $cmd = '';
+    $arg = $text;
+    if ($text[0] === '/') {
+        $parts = preg_split('/\s+/u', $text, 2);
+        $cmd = strtolower(preg_replace('/@.*$/', '', substr($parts[0], 1)));
+        $arg = trim($parts[1] ?? '');
+    } elseif (!$private) {
+        return null; // no grupo só responde a comandos
+    }
+
+    $out = ['method' => 'sendMessage', 'chat_id' => $chat['id'], 'parse_mode' => 'HTML', 'link_preview_options' => ['is_disabled' => true]];
+    if (!$private) {
+        if (!empty($m['is_topic_message']) && !empty($m['message_thread_id'])) $out['message_thread_id'] = $m['message_thread_id'];
+        $out['reply_parameters'] = ['message_id' => $m['message_id'], 'allow_sending_without_reply' => true];
+    }
+    $site = site_name();
+
+    if (in_array($cmd, ['start', 'ajuda', 'help'], true)) {
+        $out['text'] = '🍿 Oi! Eu sou o robô do <b>' . $h($site) . "</b>.\n\n"
+            . "🔎 Para procurar um filme, série ou anime, " . ($private ? 'é só me mandar o nome.' : 'use <code>/buscar nome</code>.') . "\n"
+            . "Exemplo: <code>/buscar moana</code>\n\n"
+            . "💡 Em qualquer conversa, digite <code>@" . $h((string)setting('tgbot_username', 'robo')) . " nome</code> para mandar um filme para um amigo.";
+        $btns = [[['text' => '🍿 Abrir o site', 'url' => tgbot_site_link()]]];
+        if (function_exists('tg_url') && tg_url() !== '') $btns[] = [['text' => '💬 Entrar no grupo', 'url' => tg_url()]];
+        $out['reply_markup'] = ['inline_keyboard' => $btns];
+        return $out;
+    }
+    if ($cmd !== '' && !in_array($cmd, ['buscar', 'b', 'procurar', 'filme', 'serie', 'anime'], true)) return null;
+    if ($arg === '') {
+        $out['text'] = '🔎 Me diga o nome. Exemplo: <code>/buscar moana</code>';
+        return $out;
+    }
+    if (mb_strlen($arg) < 2) {
+        $out['text'] = '🔎 Digite pelo menos 2 letras.';
+        return $out;
+    }
+    $rows = tgbot_search($arg, 6);
+    if (!$rows) {
+        $out['text'] = '😕 Não achei <b>' . $h(mb_substr($arg, 0, 60)) . "</b> no site.\nConfira o nome ou peça para adicionarmos:";
+        $out['reply_markup'] = ['inline_keyboard' => [[['text' => '🙋 Pedir esse título', 'url' => tgbot_site_link('pedidos.php?q=' . rawurlencode($arg))]]]];
+        return $out;
+    }
+    $lines = [];
+    $btns = [];
+    foreach ($rows as $c) {
+        $name = $c['title'] . ($c['year'] ? ' (' . (int)$c['year'] . ')' : '');
+        $lines[] = tgbot_emoji($c['type']) . ' <b>' . $h($name) . '</b>' . ((float)$c['rating'] > 0 ? ' • ⭐ ' . number_format((float)$c['rating'], 1, ',', '') : '');
+        $btns[] = [['text' => '▶️ ' . mb_substr($name, 0, 40), 'url' => tgbot_link($c)]];
+    }
+    $btns[] = [['text' => '🔎 Ver tudo no site', 'url' => tgbot_site_link('busca.php?q=' . rawurlencode($arg))]];
+    $out['text'] = '🔎 Resultados para <b>' . $h(mb_substr($arg, 0, 60)) . "</b>:\n\n" . implode("\n", $lines) . "\n\nToque para assistir 👇";
+    $out['reply_markup'] = ['inline_keyboard' => $btns];
+    return $out;
+}
+
+/** Busca em qualquer conversa: @robô nome */
+function tgbot_handle_inline(array $iq): array
+{
+    $term = trim((string)($iq['query'] ?? ''));
+    $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $rows = mb_strlen($term) >= 2 ? tgbot_search($term, 15)
+        : q_all("SELECT id, type, title, slug, poster, backdrop, year, rating, genres FROM contents WHERE status = 'published' ORDER BY created_at DESC LIMIT 15");
+    $res = [];
+    foreach ($rows as $c) {
+        $name = $c['title'] . ($c['year'] ? ' (' . (int)$c['year'] . ')' : '');
+        $info = type_label($c['type']) . ((float)$c['rating'] > 0 ? ' • ⭐ ' . number_format((float)$c['rating'], 1, ',', '') : '');
+        $genres = implode(', ', array_slice(array_filter(array_map('trim', explode(',', (string)$c['genres']))), 0, 3));
+        $thumb = $c['poster'] ? img($c['poster'], 'w185') : '';
+        $item = [
+            'type' => 'article',
+            'id' => (string)$c['id'],
+            'title' => tgbot_emoji($c['type']) . ' ' . $name,
+            'description' => $info . ($genres ? ' • ' . $genres : ''),
+            'input_message_content' => [
+                'message_text' => tgbot_emoji($c['type']) . ' <b>' . $h($name) . "</b>\n" . $h($info . ($genres ? ' • ' . $genres : '')) . "\n\n▶️ Assista no <b>" . $h(site_name()) . '</b>',
+                'parse_mode' => 'HTML',
+            ],
+            'reply_markup' => ['inline_keyboard' => [[['text' => '▶️ Assistir agora', 'url' => tgbot_link($c)]]]],
+        ];
+        if (preg_match('~^https?://~', $thumb)) $item['thumbnail_url'] = $thumb;
+        $res[] = $item;
+    }
+    $out = ['method' => 'answerInlineQuery', 'inline_query_id' => $iq['id'], 'results' => $res, 'cache_time' => 300, 'is_personal' => false];
+    if (!$res && mb_strlen($term) >= 2) {
+        $out['button'] = ['text' => '😕 Não achei. Abrir o site', 'start_parameter' => 'buscar'];
+    }
+    return $out;
+}
+
+/** Recebe um aviso do Telegram e devolve a resposta (ou null) */
+function tgbot_handle_update(array $u): ?array
+{
+    if (!empty($u['inline_query'])) return tgbot_handle_inline($u['inline_query']);
+    if (!empty($u['message'])) return tgbot_handle_message($u['message']);
+    return null;
+}
+
+/** Liga a busca: registra o endereço do site no Telegram e os comandos do robô */
+function tgbot_search_enable(): void
+{
+    $hook = site_url(url('tgwebhook.php'));
+    if (!str_starts_with($hook, 'https://')) throw new RuntimeException('O Telegram só conversa com sites em HTTPS. Ative o SSL do site primeiro.');
+    $secret = bin2hex(random_bytes(24));
+    tgbot_call('setWebhook', ['url' => $hook, 'secret_token' => $secret, 'allowed_updates' => ['message', 'inline_query'], 'drop_pending_updates' => true, 'max_connections' => 20]);
+    set_setting('tgbot_hook_secret', $secret);
+    set_setting('tgbot_search', '1');
+    try {
+        $me = tgbot_call('getMe', []);
+        if (!empty($me['result']['username'])) set_setting('tgbot_username', $me['result']['username']);
+        tgbot_call('setMyCommands', ['commands' => [
+            ['command' => 'buscar', 'description' => 'Buscar filme, série ou anime'],
+            ['command' => 'start', 'description' => 'Como usar o robô'],
+        ]]);
+    } catch (Throwable $e) {
+        // comandos são só um enfeite: a busca já funciona
+    }
+}
+
+function tgbot_search_disable(): void
+{
+    try { tgbot_call('deleteWebhook', ['drop_pending_updates' => true]); } catch (Throwable $e) {}
+    set_setting('tgbot_search', '0');
+    set_setting('tgbot_hook_secret', '');
+}
+
+/** Situação do endereço registrado no Telegram (para o painel) */
+function tgbot_search_status(): array
+{
+    try {
+        $r = tgbot_call('getWebhookInfo', [])['result'] ?? [];
+        return [
+            'ok' => !empty($r['url']),
+            'url' => (string)($r['url'] ?? ''),
+            'pending' => (int)($r['pending_update_count'] ?? 0),
+            'error' => !empty($r['last_error_date']) && $r['last_error_date'] > time() - 3600 ? (string)($r['last_error_message'] ?? '') : '',
+        ];
+    } catch (Throwable $e) {
+        return ['ok' => false, 'url' => '', 'pending' => 0, 'error' => $e->getMessage()];
+    }
 }

@@ -45,6 +45,14 @@ if (is_post() && in_str('form') === 'bot') {
         } elseif ($act === 'run') {
             $r = tgbot_run(true, 3);
             flash($r['errors'] ? 'error' : 'success', $r['sent'] . ' post(s) enviado(s). ' . $r['queued'] . ' na fila.' . ($r['msg'] && $r['errors'] ? ' ' . $r['msg'] : ''));
+        } elseif ($act === 'search_on') {
+            if (!tgbot_token()) throw new RuntimeException('Cole e salve o token do robô primeiro.');
+            set_setting('tgbot_base', preg_replace('~^(https?://[^/]+).*$~', '$1', site_url()));
+            tgbot_search_enable();
+            flash('success', 'Busca ligada! Mande /buscar e o nome de um filme no grupo, ou fale com o robô no privado.');
+        } elseif ($act === 'search_off') {
+            tgbot_search_disable();
+            flash('success', 'Busca desligada.');
         } elseif ($act === 'retry') {
             q("UPDATE telegram_posts SET status = 'queued', tries = 0, error = NULL WHERE status = 'error'");
             flash('success', 'Os que deram erro voltaram para a fila.');
@@ -55,7 +63,7 @@ if (is_post() && in_str('form') === 'bot') {
     } catch (Throwable $e) {
         flash('error', $e->getMessage());
     }
-    redirect('admin/telegram.php#robo');
+    redirect('admin/telegram.php' . (str_starts_with($act, 'search') ? '#busca' : '#robo'));
 }
 
 if (is_post()) {
@@ -136,6 +144,8 @@ $chatUser = ltrim(tgbot_chat(), '@');
 .tgb-st.st-queued { background: rgba(34,158,217,.15); color: #4cb8ec; }
 .tgb-st.st-error { background: rgba(229,9,20,.15); color: #ff5a5a; }
 .tgb-st.st-skipped { background: rgba(255,255,255,.07); color: #999; }
+.tgb-how { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; line-height: 1.5; color: #ddd; }
+.tgb-warn { background: rgba(229,9,20,.1); border: 1px solid rgba(229,9,20,.35); border-radius: 8px; padding: 10px 12px; }
 .tgb-old { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
 .tgb-old select { flex: 1; min-width: 220px; }
 @media (max-width: 600px) { .tgb-item { flex-wrap: wrap; } .tgb-q-btns { margin-left: 0; } }
@@ -204,7 +214,34 @@ $chatUser = ltrim(tgbot_chat(), '@');
   </div>
 </form>
 
-<?php if ($tok): ?>
+<?php if ($tok): $searchOn = setting('tgbot_search') === '1'; $st = $searchOn ? tgbot_search_status() : null; $bot = (string)setting('tgbot_username'); ?>
+<form method="post" class="panel" id="busca">
+  <?= csrf_field() ?><input type="hidden" name="form" value="bot">
+  <div class="tgb-top">
+    <span class="tgb-ico"><?= icon('search') ?></span>
+    <div><h2 class="tgb-h">Busca pelo robô
+      <?php if ($searchOn && $st && $st['ok'] && !$st['error']): ?><span class="pill pill-ok">Ligada</span>
+      <?php elseif ($searchOn): ?><span class="pill" style="background:rgba(229,9,20,.15);color:#ff5a5a">Com problema</span>
+      <?php else: ?><span class="pill">Desligada</span><?php endif; ?></h2>
+      <p class="muted small">As pessoas procuram filmes, séries e animes direto no Telegram e recebem o botão para assistir no site.</p></div>
+  </div>
+  <ul class="tgb-how">
+    <li><b>No grupo:</b> <code>/buscar moana</code></li>
+    <li><b>No privado com o robô:</b> é só mandar o nome, ex.: <code>moana</code></li>
+    <li><b>Em qualquer conversa:</b> <code>@<?= e($bot ?: 'SeuRobo') ?> moana</code> e escolhe o filme para mandar a um amigo</li>
+    <li><b>Não achou?</b> O robô mostra o botão <i>Pedir esse título</i>.</li>
+  </ul>
+  <?php if ($searchOn && $st): ?>
+    <?php if ($st['error']): ?><p class="tgb-warn">⚠️ O Telegram não está conseguindo falar com o site: <b><?= e($st['error']) ?></b>. Clique em <b>Ligar a busca</b> de novo; se continuar, me mande essa mensagem.</p>
+    <?php elseif (!$st['ok']): ?><p class="tgb-warn">⚠️ A busca está desligada no Telegram. Clique em <b>Ligar a busca</b> de novo.</p><?php endif; ?>
+  <?php endif; ?>
+  <p class="muted small">Para a busca com <code>@<?= e($bot ?: 'SeuRobo') ?> nome</code> funcionar em qualquer conversa: no <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> mande <code>/setinline</code>, escolha o robô e escreva <i>Buscar filme ou série…</i>.</p>
+  <div class="tgb-actions">
+    <button class="btn <?= $searchOn ? '' : 'btn-red' ?> btn-lg" name="act" value="search_on" data-loading="Ligando…"><?= icon('search') ?> <?= $searchOn ? 'Ligar a busca de novo' : 'Ligar a busca' ?></button>
+    <?php if ($searchOn): ?><button class="btn btn-lg" name="act" value="search_off">Desligar a busca</button><?php endif; ?>
+  </div>
+</form>
+
 <div class="panel">
   <div class="tgb-q-head">
     <h3 class="sub-title" style="margin:0">Fila e últimos posts</h3>
