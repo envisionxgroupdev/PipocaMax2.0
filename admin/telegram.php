@@ -12,6 +12,11 @@ if (is_post() && in_str('form') === 'bot') {
                 set_setting('tgbot_token', $tok);
             }
             $chat = trim(in_str('tgbot_chat'));
+            // Link de tópico/mensagem do grupo: t.me/Grupo/32 ou t.me/Grupo/32/45 → tópico 32
+            $thread = trim(in_str('tgbot_thread'));
+            if (preg_match('~t\.me/(?:s/)?[A-Za-z][A-Za-z0-9_]{3,}/(\d+)(?:/\d+)?~', $chat, $tm) && $thread === '') $thread = $tm[1];
+            if (preg_match('~t\.me/[A-Za-z0-9_]+/(\d+)~', $thread, $tm2)) $thread = $tm2[1];
+            set_setting('tgbot_thread', ctype_digit($thread) ? $thread : '0');
             if (preg_match('~t\.me/(\+|joinchat/)~', $chat)) throw new RuntimeException('Esse é um link de convite privado: o robô não consegue usar. Use o @ do canal (canal público) ou o número do grupo que começa com -100.');
             if ($chat !== '' && $chat[0] !== '@' && !preg_match('/^-?\d+$/', $chat) && !str_contains($chat, 't.me/')) $chat = '@' . $chat;
             set_setting('tgbot_chat', $chat);
@@ -161,7 +166,10 @@ $chatUser = ltrim(tgbot_chat(), '@');
       <?php if ($tok): ?><small class="muted">Salvo. Para trocar, cole o novo token por cima.</small><?php endif; ?></label>
     <label class="field"><span>Canal ou grupo</span>
       <input type="text" name="tgbot_chat" value="<?= e((string)setting('tgbot_chat')) ?>" placeholder="@PipocaMaxCanal">
-      <small class="muted">O @ do canal, o link t.me ou o número do grupo (-100…).</small></label>
+      <small class="muted">O @ do canal/grupo, o link t.me ou o número do grupo (-100…).</small></label>
+    <label class="field"><span>Tópico do grupo (opcional)</span>
+      <input type="text" name="tgbot_thread" value="<?= tgbot_thread() > 1 ? (int)tgbot_thread() : '' ?>" placeholder="Vazio = General">
+      <small class="muted">Grupo com tópicos? Abra o tópico, toque em uma mensagem › <i>Copiar link</i> e cole aqui (ou no campo do grupo). Vazio posta no General.</small></label>
   </div>
 
   <div class="rb-list">

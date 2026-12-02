@@ -48,6 +48,12 @@ function tgbot_chat(): string
     return preg_match('/^(@[A-Za-z0-9_]{4,}|-?\d{5,})$/', $c) ? $c : '';
 }
 
+/** Tópico do grupo (grupos com tópicos). 0 = General / canal comum */
+function tgbot_thread(): int
+{
+    return max(0, (int)setting('tgbot_thread', '0'));
+}
+
 function tgbot_ready(): bool
 {
     return setting('tgbot_on') === '1' && tgbot_token() !== '' && tgbot_chat() !== '';
@@ -86,6 +92,7 @@ function tgbot_call(string $method, array $data): array
         if (stripos($d, 'chat not found') !== false) $hint = ' (confira o @ do canal e se o robô foi adicionado nele)';
         elseif (stripos($d, 'not enough rights') !== false || stripos($d, 'administrator') !== false) $hint = ' (deixe o robô como administrador do canal com permissão de postar)';
         elseif (stripos($d, 'Unauthorized') !== false) $hint = ' (o token está errado; copie de novo no @BotFather)';
+        elseif (stripos($d, 'thread not found') !== false || stripos($d, 'topic') !== false) $hint = ' (o tópico não existe nesse grupo: confira o link do tópico ou deixe o campo Tópico vazio)';
         throw new RuntimeException('Telegram: ' . $d . $hint);
     }
     return $j;
@@ -156,6 +163,7 @@ function tgbot_send_content(int $cid): int
     if (!$c) throw new RuntimeException('Título não encontrado ou não publicado.');
     [$photo, $cap, $btns] = tgbot_message($c);
     $base = ['chat_id' => tgbot_chat(), 'parse_mode' => 'HTML', 'reply_markup' => ['inline_keyboard' => $btns]];
+    if (($th = tgbot_thread()) > 1) $base['message_thread_id'] = $th; // posta dentro do tópico escolhido
     if ($photo !== '' && preg_match('~^https?://~', $photo)) {
         try {
             $r = tgbot_call('sendPhoto', $base + ['photo' => $photo, 'caption' => $cap]);
