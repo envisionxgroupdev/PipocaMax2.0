@@ -12,9 +12,11 @@ if (is_post() && in_str('form') === 'bot') {
                 set_setting('tgbot_token', $tok);
             }
             $chat = trim(in_str('tgbot_chat'));
+            if (preg_match('~t\.me/(\+|joinchat/)~', $chat)) throw new RuntimeException('Esse é um link de convite privado: o robô não consegue usar. Use o @ do canal (canal público) ou o número do grupo que começa com -100.');
             if ($chat !== '' && $chat[0] !== '@' && !preg_match('/^-?\d+$/', $chat) && !str_contains($chat, 't.me/')) $chat = '@' . $chat;
             set_setting('tgbot_chat', $chat);
-            if ($chat !== '' && tgbot_chat() === '') throw new RuntimeException('Canal inválido. Use o @ do canal (ex.: @PipocaMaxCanal) ou o link t.me.');
+            if ($chat !== '' && tgbot_chat() === '') throw new RuntimeException('Canal inválido. Use o @ do canal (ex.: @PipocaMaxCanal) ou o link dele (t.me/PipocaMaxCanal).');
+            if ($chat !== '') set_setting('tgbot_chat', tgbot_chat()); // guarda já no formato @canal
             $on = isset($_POST['tgbot_on']) ? '1' : '0';
             if ($on === '1' && setting('tgbot_on') !== '1') set_setting('tgbot_since', date('Y-m-d H:i:s')); // só posta o que entrar daqui pra frente
             set_setting('tgbot_on', $on);

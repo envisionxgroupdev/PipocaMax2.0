@@ -43,7 +43,8 @@ function tgbot_token(): string
 function tgbot_chat(): string
 {
     $c = trim((string)setting('tgbot_chat'));
-    if (preg_match('~^(?:https?://)?t\.me/([A-Za-z0-9_]{4,})/?$~', $c, $m)) $c = '@' . $m[1];
+    // Aceita link do canal, de uma mensagem do canal (t.me/Canal/32) ou da prévia (t.me/s/Canal)
+    if (preg_match('~^(?:https?://)?(?:www\.)?(?:t|telegram)\.me/(?:s/)?([A-Za-z][A-Za-z0-9_]{3,})(?:/\d+)?/?(?:\?.*)?$~', $c, $m)) $c = '@' . $m[1];
     return preg_match('/^(@[A-Za-z0-9_]{4,}|-?\d{5,})$/', $c) ? $c : '';
 }
 
