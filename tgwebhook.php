@@ -45,4 +45,3 @@ try {
     $result = 'ERRO: ' . $e->getMessage();
     pm_log_error('Robô do Telegram: ' . $e->getMessage());
 }
-try { tgbot_log($u, $reply, $result); } catch (Throwable $e) {}

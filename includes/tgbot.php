@@ -458,24 +458,3 @@ function tgbot_search_status(): array
     }
 }
 
-/** Guarda as últimas mensagens que o robô recebeu e o que respondeu (para ver no painel) */
-function tgbot_log(array $u, ?array $reply, string $result): void
-{
-    $m = $u['message'] ?? null;
-    $iq = $u['inline_query'] ?? null;
-    $row = ['t' => time()];
-    if ($m) {
-        $row['onde'] = ($m['chat']['type'] ?? '') === 'private' ? 'Privado' : ('Grupo: ' . ($m['chat']['title'] ?? '?') . (!empty($m['message_thread_id']) && !empty($m['is_topic_message']) ? ' (tópico ' . (int)$m['message_thread_id'] . ')' : ''));
-        $row['msg'] = mb_substr((string)($m['text'] ?? '[sem texto]'), 0, 80);
-    } elseif ($iq) {
-        $row['onde'] = 'Busca @robô';
-        $row['msg'] = mb_substr((string)($iq['query'] ?? ''), 0, 80);
-    } else {
-        $row['onde'] = 'Outro aviso';
-        $row['msg'] = implode(', ', array_diff(array_keys($u), ['update_id']));
-    }
-    $row['res'] = $reply ? $result : 'ignorada (não é /buscar)';
-    $log = json_decode((string)setting('tgbot_log', '[]'), true) ?: [];
-    array_unshift($log, $row);
-    set_setting('tgbot_log', json_encode(array_slice($log, 0, 15), JSON_UNESCAPED_UNICODE));
-}

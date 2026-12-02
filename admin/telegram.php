@@ -236,16 +236,6 @@ $chatUser = ltrim(tgbot_chat(), '@');
     <?php elseif (!$st['ok']): ?><p class="tgb-warn">⚠️ A busca está desligada no Telegram. Clique em <b>Ligar a busca</b> de novo.</p><?php endif; ?>
   <?php endif; ?>
   <p class="muted small">Para a busca com <code>@<?= e($bot ?: 'SeuRobo') ?> nome</code> funcionar em qualquer conversa: no <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> mande <code>/setinline</code>, escolha o robô e escreva <i>Buscar filme ou série…</i>.</p>
-  <?php $tlog = json_decode((string)setting('tgbot_log', '[]'), true) ?: []; if ($searchOn): ?>
-    <details class="tgb-help"<?= $tlog ? ' open' : '' ?>><summary>Últimas mensagens que o robô recebeu (<?= count($tlog) ?>)</summary>
-      <?php if (!$tlog): ?><p class="muted small" style="margin:8px 0 0">Nenhuma ainda. Se você mandou <code>/buscar</code> no grupo e nada aparece aqui, o Telegram não está entregando as mensagens do grupo ao robô (veja a privacidade no @BotFather).</p>
-      <?php else: ?><div class="tgb-list" style="margin-top:10px">
-        <?php foreach ($tlog as $l): $bad = str_starts_with((string)$l['res'], 'ERRO'); ?>
-          <div class="tgb-item"><span class="tgb-st <?= $bad ? 'st-error' : (str_starts_with((string)$l['res'], 'ignorada') ? 'st-skipped' : 'st-sent') ?>"><?= $bad ? 'Erro' : (str_starts_with((string)$l['res'], 'ignorada') ? 'Ignorada' : 'OK') ?></span>
-            <div class="tgb-it"><b><?= e($l['msg']) ?></b><small><?= e($l['onde']) ?> • <?= e(time_ago(date('Y-m-d H:i:s', (int)$l['t']))) ?> • <?= e($l['res']) ?></small></div></div>
-        <?php endforeach; ?></div><?php endif; ?>
-    </details>
-  <?php endif; ?>
   <?php if (!$tok): ?><p class="tgb-warn">Primeiro cole o <b>token do robô</b> lá em cima (Robô de postagens) e clique em <b>Salvar robô</b>. Depois volte aqui e ligue a busca.</p><?php endif; ?>
   <div class="tgb-actions">
     <button class="btn <?= $searchOn ? '' : 'btn-red' ?> btn-lg" name="act" value="search_on" data-loading="Ligando…" <?= $tok ? '' : 'disabled' ?>><?= icon('search') ?> <?= $searchOn ? 'Ligar a busca de novo' : 'Ligar a busca' ?></button>
