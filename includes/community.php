@@ -67,3 +67,6 @@ function tg_render(string $place): string
     }
     return '';
 }
+
+// Robô do Telegram (posta os títulos novos no canal)
+require_once __DIR__ . '/tgbot.php';

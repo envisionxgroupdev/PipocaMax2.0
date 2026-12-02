@@ -20,6 +20,13 @@ if (!$cli) {
         exit('Chave inválida.');
     }
 }
+// Robô do Telegram (independe da importação automática)
+try {
+    $tg = tgbot_run();
+    if ($tg['sent'] || $tg['errors']) echo "Telegram: {$tg['sent']} post(s) enviado(s), {$tg['queued']} na fila" . ($tg['errors'] ? ' | erro: ' . $tg['msg'] : '') . "\n";
+} catch (Throwable $e) {
+    echo 'Telegram: ' . $e->getMessage() . "\n";
+}
 $tv = tv_refresh_due();
 if ($tv) echo "Listas de TV atualizadas: $tv\n";
 if (setting('auto_enabled') !== '1') {
