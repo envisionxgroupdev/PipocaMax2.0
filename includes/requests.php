@@ -77,6 +77,19 @@ function req_used_today(int $uid): int
 /** Faz um pedido novo (ou soma o voto se já existir). Devolve o pedido. */
 function req_add(int $uid, int $tmdbId, string $media): array
 {
+    $req = req_ensure($tmdbId, $media, $uid, fn() => req_used_today($uid) >= REQ_DAILY_LIMIT);
+    if (!empty($req['already'])) return $req;
+    req_vote($uid, (int)$req['id'], true);
+    return q_one('SELECT id, votes, status FROM requests WHERE id = ?', [$req['id']]) + ['voted' => true];
+}
+
+/**
+ * Acha ou cria o pedido de um título do TMDB (usado pelo site e pelo robô do Telegram).
+ * Devolve a linha do pedido, ou ['already' => true, 'url' => ...] se o título já está no site.
+ * $overLimit: função que diz se a pessoa já passou do limite do dia (só conta para pedido novo).
+ */
+function req_ensure(int $tmdbId, string $media, ?int $uid, ?callable $overLimit = null): array
+{
     $media = $media === 'tv' ? 'tv' : 'movie';
     if ($tmdbId <= 0) throw new RuntimeException('Título inválido.');
     $req = q_one('SELECT * FROM requests WHERE tmdb_id = ? AND media = ?', [$tmdbId, $media]);
@@ -92,7 +105,7 @@ function req_add(int $uid, int $tmdbId, string $media): array
         if ($have = q_one("SELECT id, type, slug FROM contents WHERE tmdb_id = ? AND type IN ($types) AND status = 'published' LIMIT 1", [$tmdbId])) {
             return ['already' => true, 'url' => content_url($have)];
         }
-        if (req_used_today($uid) >= REQ_DAILY_LIMIT) throw new RuntimeException('Você já fez ' . REQ_DAILY_LIMIT . ' pedidos hoje. Volte amanhã!');
+        if ($overLimit && $overLimit()) throw new RuntimeException('Você já fez ' . REQ_DAILY_LIMIT . ' pedidos hoje. Volte amanhã!');
         q('INSERT INTO requests (tmdb_id, media, type, title, original_title, year, poster, votes, status, user_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)', [
             $tmdbId, $media, $type,
             mb_substr($d['title'] ?? $d['name'] ?? 'Sem título', 0, 255),
@@ -107,8 +120,16 @@ function req_add(int $uid, int $tmdbId, string $media): array
         $c = $req['content_id'] ? q_one('SELECT id, type, slug FROM contents WHERE id = ?', [$req['content_id']]) : null;
         return ['already' => true, 'url' => $c ? content_url($c) : null];
     }
-    req_vote($uid, (int)$req['id'], true);
-    return q_one('SELECT id, votes, status FROM requests WHERE id = ?', [$req['id']]) + ['voted' => true];
+    return $req;
+}
+
+/** Soma os votos do site e do Telegram e atualiza o pedido */
+function req_recount(int $rid): int
+{
+    $votes = (int)q_val('SELECT COUNT(*) FROM request_votes WHERE request_id = ?', [$rid]);
+    try { $votes += (int)q_val('SELECT COUNT(*) FROM request_tg_votes WHERE request_id = ?', [$rid]); } catch (Throwable $e) {}
+    q('UPDATE requests SET votes = ?, updated_at = ? WHERE id = ?', [$votes, date('Y-m-d H:i:s'), $rid]);
+    return $votes;
 }
 
 /** Liga/desliga o voto da pessoa num pedido */
@@ -124,8 +145,7 @@ function req_vote(int $uid, int $rid, bool $on): array
     } elseif (!$on && $has) {
         q('DELETE FROM request_votes WHERE request_id = ? AND user_id = ?', [$rid, $uid]);
     }
-    $votes = (int)q_val('SELECT COUNT(*) FROM request_votes WHERE request_id = ?', [$rid]);
-    q('UPDATE requests SET votes = ?, updated_at = ? WHERE id = ?', [$votes, date('Y-m-d H:i:s'), $rid]);
+    $votes = req_recount($rid);
     // Ninguém mais quer e ainda não foi respondido: some da lista
     if ($votes === 0 && $req['status'] === 'pending') q('DELETE FROM requests WHERE id = ?', [$rid]);
     return ['votes' => $votes, 'voted' => $on];
@@ -155,6 +175,10 @@ function req_fulfill(int $rid, int $contentId): void
             'user_id' => (int)$v['user_id'],
             'days' => 30,
         ]);
+    }
+    // Quem pediu pelo Telegram recebe o aviso no privado do robô
+    if (function_exists('tgbot_notify_request_done')) {
+        try { tgbot_notify_request_done($rid, $c); } catch (Throwable $e) {}
     }
 }
 

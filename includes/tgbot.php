@@ -258,6 +258,7 @@ function tgbot_maybe_on_visit(): void
         if (function_exists('litespeed_finish_request')) litespeed_finish_request(); else fastcgi_finish_request();
         ignore_user_abort(true);
         try { tgbot_run(); } catch (Throwable $e) {}
+        try { tgbot_process_deletes(); } catch (Throwable $e) {}
     });
 }
 
@@ -334,10 +335,16 @@ function tgbot_handle_message(array $m): ?array
     }
     $site = site_name();
 
+    if ($cmd === 'start' && $arg === 'avisos') {
+        $out['text'] = "✅ Pronto! Quando um título que você pediu chegar no site, eu te aviso aqui.\n\nPara pedir, use <code>/pedir nome do filme</code>.";
+        return $out;
+    }
+    if (in_array($cmd, ['pedir', 'pedido', 'pedidos'], true)) return tgbot_cmd_pedir($out, $arg, $m);
     if (in_array($cmd, ['start', 'ajuda', 'help'], true)) {
         $out['text'] = '🍿 Oi! Eu sou o robô do <b>' . $h($site) . "</b>.\n\n"
             . "🔎 Para procurar um filme, série ou anime, " . ($private ? 'é só me mandar o nome.' : 'use <code>/buscar nome</code>.') . "\n"
             . "Exemplo: <code>/buscar moana</code>\n\n"
+            . (setting('tgbot_pedir_on', '1') === '1' ? "🙋 Não achou? Peça com <code>/pedir nome</code> e eu te aviso quando chegar.\n\n" : '')
             . "💡 Em qualquer conversa, digite <code>@" . $h((string)setting('tgbot_username', 'robo')) . " nome</code> para mandar um filme para um amigo.";
         $btns = [[['text' => '🍿 Abrir o site', 'url' => tgbot_site_link()]]];
         if (function_exists('tg_url') && tg_url() !== '') $btns[] = [['text' => '💬 Entrar no grupo', 'url' => tg_url()]];
@@ -410,6 +417,8 @@ function tgbot_handle_inline(array $iq): array
 function tgbot_handle_update(array $u): ?array
 {
     if (!empty($u['inline_query'])) return tgbot_handle_inline($u['inline_query']);
+    if (!empty($u['callback_query'])) { tgbot_handle_callback($u['callback_query']); return null; }
+    if (!empty($u['message']['new_chat_members'])) { tgbot_welcome($u['message']); return null; }
     if (!empty($u['message'])) return tgbot_handle_message($u['message']);
     return null;
 }
@@ -420,7 +429,8 @@ function tgbot_search_enable(): void
     $hook = site_url(url('tgwebhook.php'));
     if (!str_starts_with($hook, 'https://')) throw new RuntimeException('O Telegram só conversa com sites em HTTPS. Ative o SSL do site primeiro.');
     $secret = bin2hex(random_bytes(24));
-    tgbot_call('setWebhook', ['url' => $hook, 'secret_token' => $secret, 'allowed_updates' => ['message', 'inline_query'], 'drop_pending_updates' => true, 'max_connections' => 20]);
+    tgbot_call('setWebhook', ['url' => $hook, 'secret_token' => $secret, 'allowed_updates' => ['message', 'inline_query', 'callback_query'], 'drop_pending_updates' => true, 'max_connections' => 20]);
+    set_setting('tgbot_hook_v', '2');
     set_setting('tgbot_hook_secret', $secret);
     set_setting('tgbot_search', '1');
     try {
@@ -428,6 +438,7 @@ function tgbot_search_enable(): void
         if (!empty($me['result']['username'])) set_setting('tgbot_username', $me['result']['username']);
         tgbot_call('setMyCommands', ['commands' => [
             ['command' => 'buscar', 'description' => 'Buscar filme, série ou anime'],
+            ['command' => 'pedir', 'description' => 'Pedir um filme, série ou anime que não tem no site'],
             ['command' => 'start', 'description' => 'Como usar o robô'],
         ]]);
     } catch (Throwable $e) {
@@ -458,3 +469,186 @@ function tgbot_search_status(): array
     }
 }
 
+
+/* ======================================================================
+ * Pedidos pelo Telegram (/pedir) e boas-vindas no grupo
+ * ==================================================================== */
+
+/** Tabela dos pedidos feitos pelo Telegram (criada no primeiro uso) */
+function tgbot_tables_v2(): void
+{
+    static $done = false;
+    if ($done || setting('tgbot_table2') === '1') { $done = true; return; }
+    q("CREATE TABLE IF NOT EXISTS request_tg_votes (
+        request_id INT UNSIGNED NOT NULL,
+        tg_user BIGINT NOT NULL,
+        tg_name VARCHAR(100) NULL,
+        created_at DATETIME NOT NULL,
+        PRIMARY KEY (request_id, tg_user),
+        KEY idx_tg_user (tg_user, created_at),
+        CONSTRAINT fk_rtv_req FOREIGN KEY (request_id) REFERENCES requests(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    set_setting('tgbot_table2', '1');
+    $done = true;
+}
+
+function tgbot_user_name(array $from): string
+{
+    $n = trim(($from['first_name'] ?? '') . ' ' . ($from['last_name'] ?? ''));
+    return mb_substr($n !== '' ? $n : ('@' . ($from['username'] ?? 'alguém')), 0, 60);
+}
+
+/** /pedir nome → mostra as opções do TMDB com botão para pedir */
+function tgbot_cmd_pedir(array $out, string $arg, array $m): array
+{
+    $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    if (setting('tgbot_pedir_on', '1') !== '1') {
+        $out['text'] = '🙋 Os pedidos são feitos no site:';
+        $out['reply_markup'] = ['inline_keyboard' => [[['text' => '🙋 Fazer um pedido', 'url' => tgbot_site_link('pedidos.php')]]]];
+        return $out;
+    }
+    if (mb_strlen($arg) < 2) {
+        $out['text'] = '🙋 Me diga o que você quer. Exemplo: <code>/pedir moana 2</code>';
+        return $out;
+    }
+    $res = [];
+    try { $res = req_search($arg, null); } catch (Throwable $e) {}
+    if (!$res) {
+        $out['text'] = '😕 Não encontrei <b>' . $h(mb_substr($arg, 0, 60)) . '</b>. Confira o nome (ou tente o nome em inglês).';
+        return $out;
+    }
+    $btns = [];
+    foreach (array_slice($res, 0, 6) as $r) {
+        $name = mb_substr($r['title'], 0, 38) . ($r['year'] ? ' (' . $r['year'] . ')' : '');
+        if ($r['url']) {
+            $btns[] = [['text' => '✅ ' . $name . ' — já tem no site', 'url' => (($b = (string)setting('tgbot_base')) !== '' ? rtrim($b, '/') . $r['url'] : site_url($r['url']))]];
+        } elseif ($r['status'] === 'rejected') {
+            continue;
+        } else {
+            $btns[] = [['text' => '🙋 ' . $name . ' · ' . $r['type_name'] . ($r['votes'] ? ' (' . $r['votes'] . ')' : ''),
+                'callback_data' => 'rq:' . ($r['media'] === 'tv' ? 't' : 'm') . ':' . (int)$r['tmdb_id']]];
+        }
+    }
+    if (!$btns) {
+        $out['text'] = '😕 Não encontrei <b>' . $h(mb_substr($arg, 0, 60)) . '</b> disponível para pedir.';
+        return $out;
+    }
+    $out['text'] = '🙋 Qual destes você quer pedir? Toque no certo 👇';
+    $out['reply_markup'] = ['inline_keyboard' => $btns];
+    return $out;
+}
+
+/** Toque no botão de um pedido */
+function tgbot_handle_callback(array $cb): void
+{
+    $data = (string)($cb['data'] ?? '');
+    $answer = fn(string $t, bool $alert = false) => tgbot_call('answerCallbackQuery', ['callback_query_id' => $cb['id'], 'text' => mb_substr($t, 0, 190), 'show_alert' => $alert]);
+    if (!preg_match('/^rq:([mt]):(\d{1,10})$/', $data, $mm)) { $answer(''); return; }
+    $from = $cb['from'] ?? [];
+    $tgUser = (int)($from['id'] ?? 0);
+    if ($tgUser <= 0 || !empty($from['is_bot'])) { $answer(''); return; }
+    tgbot_tables_v2();
+    try {
+        $used = (int)q_val('SELECT COUNT(*) FROM request_tg_votes WHERE tg_user = ? AND created_at > ?', [$tgUser, date('Y-m-d H:i:s', time() - 86400)]);
+        $req = req_ensure((int)$mm[2], $mm[1] === 't' ? 'tv' : 'movie', null, fn() => $used >= REQ_DAILY_LIMIT);
+    } catch (RuntimeException $e) {
+        $answer($e->getMessage(), true);
+        return;
+    }
+    if (!empty($req['already'])) { $answer('✅ Esse já está no site! Use /buscar para achar.', true); return; }
+    $rid = (int)$req['id'];
+    $had = (bool)q_val('SELECT 1 FROM request_tg_votes WHERE request_id = ? AND tg_user = ?', [$rid, $tgUser]);
+    if (!$had) {
+        if ($used >= REQ_DAILY_LIMIT) { $answer('Você já fez ' . REQ_DAILY_LIMIT . ' pedidos hoje. Volte amanhã!', true); return; }
+        q('INSERT INTO request_tg_votes (request_id, tg_user, tg_name, created_at) VALUES (?, ?, ?, ?)', [$rid, $tgUser, tgbot_user_name($from), date('Y-m-d H:i:s')]);
+    }
+    $votes = req_recount($rid);
+    $bot = (string)setting('tgbot_username');
+    $answer(($had ? '👍 Você já tinha pedido esse.' : '✅ Pedido feito!') . ' Agora são ' . $votes . ' pedido(s).'
+        . ($bot ? "\n\nPara ser avisado quando chegar, abra @" . $bot . ' e toque em Iniciar.' : ''), true);
+    // Mostra no grupo quem pediu (edita a própria mensagem do robô, sem mandar outra)
+    if (!$had && !empty($cb['message']['message_id'])) {
+        $msg = $cb['message'];
+        $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $text = (string)($msg['text'] ?? '');
+        $lines = array_slice(array_filter(explode("\n", $text)), 0, 12);
+        $base = $h(array_shift($lines) ?? '🙋 Qual destes você quer pedir?');
+        $done = array_map($h, array_filter($lines, fn($l) => str_starts_with($l, '✅')));
+        $done[] = '✅ ' . $h(tgbot_user_name($from)) . ' pediu <b>' . $h($req['title']) . '</b>' . ($req['year'] ? ' (' . (int)$req['year'] . ')' : '') . ' — ' . $votes . ' pedido(s)';
+        $edit = ['chat_id' => $msg['chat']['id'], 'message_id' => $msg['message_id'], 'parse_mode' => 'HTML',
+            'text' => $base . "\n\n" . implode("\n", array_slice($done, -8))];
+        if (!empty($msg['reply_markup'])) $edit['reply_markup'] = $msg['reply_markup'];
+        $kb = $bot ? [[['text' => '🔔 Quero ser avisado', 'url' => 'https://t.me/' . $bot . '?start=avisos']]] : [];
+        if ($kb) $edit['reply_markup'] = ['inline_keyboard' => array_merge($msg['reply_markup']['inline_keyboard'] ?? [], $kb)];
+        if (!empty($msg['reply_markup']['inline_keyboard']) && $kb) {
+            // não repete o botão de aviso se ele já estiver lá
+            foreach ($msg['reply_markup']['inline_keyboard'] as $row) foreach ($row as $b) if (($b['text'] ?? '') === '🔔 Quero ser avisado') { $edit['reply_markup'] = $msg['reply_markup']; break 2; }
+        }
+        try { tgbot_call('editMessageText', $edit); } catch (Throwable $e) {}
+    }
+}
+
+/** Pedido atendido: avisa no privado quem pediu pelo Telegram */
+function tgbot_notify_request_done(int $rid, array $c): void
+{
+    if (!tgbot_token()) return;
+    try { $rows = q_all('SELECT tg_user FROM request_tg_votes WHERE request_id = ? LIMIT 200', [$rid]); } catch (Throwable $e) { return; }
+    if (!$rows) return;
+    $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $text = '🍿 <b>Seu pedido chegou!</b>' . "\n\n" . tgbot_emoji($c['type']) . ' <b>' . $h($c['title']) . '</b> já está no ' . $h(site_name()) . '.';
+    foreach ($rows as $r) {
+        try {
+            tgbot_call('sendMessage', ['chat_id' => (int)$r['tg_user'], 'parse_mode' => 'HTML', 'text' => $text,
+                'reply_markup' => ['inline_keyboard' => [[['text' => '▶️ Assistir agora', 'url' => tgbot_link($c)]]]]]);
+        } catch (Throwable $e) {
+            // a pessoa nunca abriu o robô no privado: o Telegram não deixa mandar
+        }
+    }
+}
+
+function tgbot_welcome_default(): string
+{
+    return "🍿 Bem-vindo(a), {nome}!\n\nAqui você recebe os lançamentos do {site}.\n🔎 Para achar um filme: /buscar nome\n🙋 Não tem no site? /pedir nome";
+}
+
+/** Boas-vindas para quem entra no grupo */
+function tgbot_welcome(array $m): void
+{
+    if (setting('tgbot_welcome_on', '0') !== '1') return;
+    $people = array_filter($m['new_chat_members'] ?? [], fn($p) => empty($p['is_bot']));
+    if (!$people) return;
+    $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+    $names = array_map(fn($p) => '<a href="tg://user?id=' . (int)$p['id'] . '">' . $h(tgbot_user_name($p)) . '</a>', array_slice($people, 0, 5));
+    $tpl = trim((string)setting('tgbot_welcome_text', '')) ?: tgbot_welcome_default();
+    $text = strtr($h($tpl), ['{nome}' => implode(', ', $names), '{site}' => $h(site_name()), '{grupo}' => $h($m['chat']['title'] ?? '')]);
+    $btns = [[['text' => '🍿 Abrir o site', 'url' => tgbot_site_link()]]];
+    $chat = $m['chat']['id'];
+    // Apaga as boas-vindas anteriores (o grupo não fica cheio delas quando entra muita gente)
+    $lastKey = 'tgbot_welcome_last_' . preg_replace('/\D/', '', (string)$chat);
+    if ($last = (int)setting($lastKey, '0')) {
+        try { tgbot_call('deleteMessage', ['chat_id' => $chat, 'message_id' => $last]); } catch (Throwable $e) {}
+    }
+    $r = tgbot_call('sendMessage', ['chat_id' => $chat, 'text' => $text, 'parse_mode' => 'HTML',
+        'link_preview_options' => ['is_disabled' => true], 'reply_markup' => ['inline_keyboard' => $btns]]);
+    $mid = (int)($r['result']['message_id'] ?? 0);
+    set_setting($lastKey, (string)$mid);
+    $mins = (int)setting('tgbot_welcome_del', '0');
+    if ($mid && $mins > 0) {
+        $q = json_decode((string)setting('tgbot_del_queue', '[]'), true) ?: [];
+        $q[] = [$chat, $mid, time() + $mins * 60];
+        set_setting('tgbot_del_queue', json_encode(array_slice($q, -50)));
+    }
+}
+
+/** Apaga as mensagens de boas-vindas que já passaram do tempo */
+function tgbot_process_deletes(): void
+{
+    $q = json_decode((string)setting('tgbot_del_queue', '[]'), true) ?: [];
+    if (!$q) return;
+    $keep = [];
+    foreach ($q as $it) {
+        if ((int)$it[2] > time()) { $keep[] = $it; continue; }
+        try { tgbot_call('deleteMessage', ['chat_id' => $it[0], 'message_id' => (int)$it[1]]); } catch (Throwable $e) {}
+    }
+    if (count($keep) !== count($q)) set_setting('tgbot_del_queue', json_encode($keep));
+}

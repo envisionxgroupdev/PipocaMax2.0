@@ -23,6 +23,7 @@ if (!$cli) {
 // Robô do Telegram (independe da importação automática)
 try {
     $tg = tgbot_run();
+    tgbot_process_deletes();
     if ($tg['sent'] || $tg['errors']) echo "Telegram: {$tg['sent']} post(s) enviado(s), {$tg['queued']} na fila" . ($tg['errors'] ? ' | erro: ' . $tg['msg'] : '') . "\n";
 } catch (Throwable $e) {
     echo 'Telegram: ' . $e->getMessage() . "\n";

@@ -50,6 +50,14 @@ if (is_post() && in_str('form') === 'bot') {
             set_setting('tgbot_base', preg_replace('~^(https?://[^/]+).*$~', '$1', site_url()));
             tgbot_search_enable();
             flash('success', 'Busca ligada! Mande /buscar e o nome de um filme no grupo, ou fale com o robô no privado.');
+        } elseif ($act === 'extra_save') {
+            set_setting('tgbot_welcome_on', isset($_POST['tgbot_welcome_on']) ? '1' : '0');
+            $wt = trim(str_replace("\r", '', (string)($_POST['tgbot_welcome_text'] ?? '')));
+            set_setting('tgbot_welcome_text', mb_substr($wt === trim(tgbot_welcome_default()) ? '' : $wt, 0, 900));
+            set_setting('tgbot_welcome_del', (string)(in_array(in_int('tgbot_welcome_del'), [0, 1, 2, 5, 10, 30], true) ? in_int('tgbot_welcome_del') : 0));
+            set_setting('tgbot_pedir_on', isset($_POST['tgbot_pedir_on']) ? '1' : '0');
+            if (setting('tgbot_search') === '1' && setting('tgbot_hook_v') !== '2') tgbot_search_enable();
+            flash('success', 'Boas-vindas e pedidos salvos.');
         } elseif ($act === 'search_off') {
             tgbot_search_disable();
             flash('success', 'Busca desligada.');
@@ -63,7 +71,7 @@ if (is_post() && in_str('form') === 'bot') {
     } catch (Throwable $e) {
         flash('error', $e->getMessage());
     }
-    redirect('admin/telegram.php' . (str_starts_with($act, 'search') ? '#busca' : '#robo'));
+    redirect('admin/telegram.php' . (str_starts_with($act, 'search') ? '#busca' : ($act === 'extra_save' ? '#extras' : '#robo')));
 }
 
 if (is_post()) {
@@ -214,7 +222,11 @@ $chatUser = ltrim(tgbot_chat(), '@');
   </div>
 </form>
 
-<?php $searchOn = setting('tgbot_search') === '1'; $st = $searchOn && $tok ? tgbot_search_status() : null; $bot = (string)setting('tgbot_username'); ?>
+<?php
+if ($tok && setting('tgbot_search') === '1' && setting('tgbot_hook_v') !== '2') {
+    try { tgbot_search_enable(); } catch (Throwable $e) {}
+}
+$searchOn = setting('tgbot_search') === '1'; $st = $searchOn && $tok ? tgbot_search_status() : null; $bot = (string)setting('tgbot_username'); ?>
 <form method="post" class="panel" id="busca">
   <?= csrf_field() ?><input type="hidden" name="form" value="bot">
   <div class="tgb-top">
@@ -241,6 +253,29 @@ $chatUser = ltrim(tgbot_chat(), '@');
     <button class="btn <?= $searchOn ? '' : 'btn-red' ?> btn-lg" name="act" value="search_on" data-loading="Ligando…" <?= $tok ? '' : 'disabled' ?>><?= icon('search') ?> <?= $searchOn ? 'Ligar a busca de novo' : 'Ligar a busca' ?></button>
     <?php if ($searchOn): ?><button class="btn btn-lg" name="act" value="search_off">Desligar a busca</button><?php endif; ?>
   </div>
+</form>
+
+<form method="post" class="panel" id="extras">
+  <?= csrf_field() ?><input type="hidden" name="form" value="bot"><input type="hidden" name="act" value="extra_save">
+  <div class="tgb-top">
+    <span class="tgb-ico"><?= icon('users') ?></span>
+    <div><h2 class="tgb-h">Boas-vindas e pedidos no grupo</h2>
+      <p class="muted small">Funciona junto com a <b>Busca pelo robô</b> (ela precisa estar ligada).</p></div>
+  </div>
+  <div class="rb-list">
+    <label class="toggle-row rb-row"><div><b>Boas-vindas para quem entra</b><small>O robô cumprimenta pelo nome quem entrar no grupo, com o botão do site. A mensagem anterior é apagada para não acumular.</small></div>
+      <input type="checkbox" name="tgbot_welcome_on" value="1" <?= setting('tgbot_welcome_on', '0') === '1' ? 'checked' : '' ?>><span class="switch-ui"></span></label>
+  </div>
+  <label class="field"><span>Mensagem de boas-vindas</span>
+    <textarea name="tgbot_welcome_text" rows="6" maxlength="900"><?= e(trim((string)setting('tgbot_welcome_text', '')) ?: tgbot_welcome_default()) ?></textarea>
+    <small class="muted"><code>{nome}</code> vira o nome da pessoa (clicável), <code>{site}</code> o nome do site e <code>{grupo}</code> o nome do grupo.</small></label>
+  <label class="field" style="max-width:320px"><span>Apagar as boas-vindas depois de</span>
+    <select name="tgbot_welcome_del"><?php foreach ([0 => 'Não apagar', 1 => '1 minuto', 2 => '2 minutos', 5 => '5 minutos', 10 => '10 minutos', 30 => '30 minutos'] as $v => $l): ?><option value="<?= $v ?>" <?= (int)setting('tgbot_welcome_del', '0') === $v ? 'selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></label>
+  <div class="rb-list">
+    <label class="toggle-row rb-row"><div><b>Pedidos pelo Telegram (<code>/pedir nome</code>)</b><small>O robô mostra as opções do título e a pessoa toca no certo. O pedido entra na fila de Pedidos do site, somando com os pedidos do site. Quando chegar, quem pediu recebe aviso no privado do robô.</small></div>
+      <input type="checkbox" name="tgbot_pedir_on" value="1" <?= setting('tgbot_pedir_on', '1') === '1' ? 'checked' : '' ?>><span class="switch-ui"></span></label>
+  </div>
+  <div class="seo-save"><button class="btn btn-red btn-lg"><?= icon('check') ?> Salvar</button></div>
 </form>
 
 <?php if ($tok): ?>
