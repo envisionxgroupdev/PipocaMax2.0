@@ -54,6 +54,9 @@ if (is_post() && in_str('form') === 'bot') {
             set_setting('tgbot_welcome_on', isset($_POST['tgbot_welcome_on']) ? '1' : '0');
             $wt = trim(str_replace("\r", '', (string)($_POST['tgbot_welcome_text'] ?? '')));
             set_setting('tgbot_welcome_text', mb_substr($wt === trim(tgbot_welcome_default()) ? '' : $wt, 0, 900));
+            $wth = trim(in_str('tgbot_welcome_thread'));
+            if (preg_match('~t\.me/(?:c/\d+|[A-Za-z][A-Za-z0-9_]{3,})/(\d+)~', $wth, $wm)) $wth = $wm[1]; // aceita o link do tópico
+            set_setting('tgbot_welcome_thread', ctype_digit($wth) ? $wth : '0');
             set_setting('tgbot_welcome_del', (string)(in_array(in_int('tgbot_welcome_del'), [0, 1, 2, 5, 10, 30], true) ? in_int('tgbot_welcome_del') : 0));
             set_setting('tgbot_pedir_on', isset($_POST['tgbot_pedir_on']) ? '1' : '0');
             if (setting('tgbot_search') === '1' && setting('tgbot_hook_v') !== '2') tgbot_search_enable();
@@ -269,10 +272,15 @@ $searchOn = setting('tgbot_search') === '1'; $st = $searchOn && $tok ? tgbot_sea
   <label class="field"><span>Mensagem de boas-vindas</span>
     <textarea name="tgbot_welcome_text" rows="6" maxlength="900"><?= e(trim((string)setting('tgbot_welcome_text', '')) ?: tgbot_welcome_default()) ?></textarea>
     <small class="muted"><code>{nome}</code> vira o nome da pessoa (clicável), <code>{site}</code> o nome do site e <code>{grupo}</code> o nome do grupo.</small></label>
-  <label class="field" style="max-width:320px"><span>Apagar as boas-vindas depois de</span>
+  <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+  <label class="field"><span>Tópico onde aparece</span>
+    <input type="text" name="tgbot_welcome_thread" value="<?= (int)setting('tgbot_welcome_thread', '0') > 1 ? (int)setting('tgbot_welcome_thread') : '' ?>" placeholder="Vazio = General">
+    <small class="muted">Abra o tópico, toque numa mensagem › <i>Copiar link</i> e cole aqui. Vazio manda no General.</small></label>
+  <label class="field"><span>Apagar as boas-vindas depois de</span>
     <select name="tgbot_welcome_del"><?php foreach ([0 => 'Não apagar', 1 => '1 minuto', 2 => '2 minutos', 5 => '5 minutos', 10 => '10 minutos', 30 => '30 minutos'] as $v => $l): ?><option value="<?= $v ?>" <?= (int)setting('tgbot_welcome_del', '0') === $v ? 'selected' : '' ?>><?= $l ?></option><?php endforeach; ?></select></label>
+  </div>
   <div class="rb-list">
-    <label class="toggle-row rb-row"><div><b>Pedidos pelo Telegram (<code>/pedir nome</code>)</b><small>O robô mostra as opções do título e a pessoa toca no certo. O pedido entra na fila de Pedidos do site, somando com os pedidos do site. Quando chegar, quem pediu recebe aviso no privado do robô.</small></div>
+    <label class="toggle-row rb-row"><div><b>Pedidos pelo Telegram (<code>/pedir nome</code>)</b><small>O robô mostra as opções do título e a pessoa toca no certo. O pedido entra na fila de Pedidos do site, somando com os pedidos do site. A pessoa recebe a confirmação no privado do robô e, quando chegar, o aviso também.</small></div>
       <input type="checkbox" name="tgbot_pedir_on" value="1" <?= setting('tgbot_pedir_on', '1') === '1' ? 'checked' : '' ?>><span class="switch-ui"></span></label>
   </div>
   <div class="seo-save"><button class="btn btn-red btn-lg"><?= icon('check') ?> Salvar</button></div>

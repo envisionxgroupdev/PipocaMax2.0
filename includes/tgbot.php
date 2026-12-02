@@ -336,7 +336,14 @@ function tgbot_handle_message(array $m): ?array
     $site = site_name();
 
     if ($cmd === 'start' && $arg === 'avisos') {
-        $out['text'] = "✅ Pronto! Quando um título que você pediu chegar no site, eu te aviso aqui.\n\nPara pedir, use <code>/pedir nome do filme</code>.";
+        $mine = [];
+        try {
+            $mine = q_all("SELECT r.title, r.year FROM request_tg_votes v JOIN requests r ON r.id = v.request_id
+                WHERE v.tg_user = ? AND r.status = 'pending' ORDER BY v.created_at DESC LIMIT 10", [(int)($m['from']['id'] ?? 0)]);
+        } catch (Throwable $e) {
+        }
+        $list = $mine ? "\n\nSeus pedidos na fila:\n" . implode("\n", array_map(fn($r) => '• ' . $h($r['title']) . ($r['year'] ? ' (' . (int)$r['year'] . ')' : ''), $mine)) : '';
+        $out['text'] = "✅ Pronto! Quando um título que você pediu chegar no site, eu te aviso aqui." . $list . "\n\nPara pedir outro, use <code>/pedir nome do filme</code>.";
         return $out;
     }
     if (in_array($cmd, ['pedir', 'pedido', 'pedidos'], true)) return tgbot_cmd_pedir($out, $arg, $m);
@@ -564,8 +571,24 @@ function tgbot_handle_callback(array $cb): void
     }
     $votes = req_recount($rid);
     $bot = (string)setting('tgbot_username');
-    $answer(($had ? '👍 Você já tinha pedido esse.' : '✅ Pedido feito!') . ' Agora são ' . $votes . ' pedido(s).'
-        . ($bot ? "\n\nPara ser avisado quando chegar, abra @" . $bot . ' e toque em Iniciar.' : ''), true);
+    // Manda a confirmação no privado da pessoa (e é lá que chega o aviso quando o título entrar no site)
+    $dm = false;
+    if (!$had) {
+        $hh = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
+        $type = $req['type'] ?? 'movie';
+        try {
+            tgbot_call('sendMessage', ['chat_id' => $tgUser, 'parse_mode' => 'HTML',
+                'text' => "✅ <b>Pedido recebido!</b>\n\n" . tgbot_emoji($type) . ' <b>' . $hh($req['title']) . '</b>' . ($req['year'] ? ' (' . (int)$req['year'] . ')' : '')
+                    . "\n🙋 " . $votes . ($votes === 1 ? ' pessoa pediu' : ' pessoas pediram') . "\n\n🔔 Assim que chegar no site, eu te aviso aqui.",
+                'reply_markup' => ['inline_keyboard' => [[['text' => '🙋 Ver os mais pedidos', 'url' => tgbot_site_link('pedidos.php')]]]]]);
+            $dm = true;
+        } catch (Throwable $e) {
+            // a pessoa nunca abriu o robô: o Telegram não deixa o robô começar a conversa
+        }
+    }
+    if ($had) $answer('👍 Você já tinha pedido esse. Agora são ' . $votes . ' pedido(s).', false);
+    elseif ($dm) $answer('✅ Pedido feito! Te mandei a confirmação no privado. Quando chegar, te aviso lá.', true);
+    else $answer('✅ Pedido feito! Agora são ' . $votes . ' pedido(s).' . ($bot ? "\n\nPara eu te avisar quando chegar, abra @" . $bot . ' e toque em Iniciar (o Telegram não deixa robô chamar primeiro).' : ''), true);
     // Mostra no grupo quem pediu (edita a própria mensagem do robô, sem mandar outra)
     if (!$had && !empty($cb['message']['message_id'])) {
         $msg = $cb['message'];
@@ -628,8 +651,16 @@ function tgbot_welcome(array $m): void
     if ($last = (int)setting($lastKey, '0')) {
         try { tgbot_call('deleteMessage', ['chat_id' => $chat, 'message_id' => $last]); } catch (Throwable $e) {}
     }
-    $r = tgbot_call('sendMessage', ['chat_id' => $chat, 'text' => $text, 'parse_mode' => 'HTML',
-        'link_preview_options' => ['is_disabled' => true], 'reply_markup' => ['inline_keyboard' => $btns]]);
+    $msg = ['chat_id' => $chat, 'text' => $text, 'parse_mode' => 'HTML',
+        'link_preview_options' => ['is_disabled' => true], 'reply_markup' => ['inline_keyboard' => $btns]];
+    if (($th = (int)setting('tgbot_welcome_thread', '0')) > 1) $msg['message_thread_id'] = $th; // tópico escolhido no painel
+    try {
+        $r = tgbot_call('sendMessage', $msg);
+    } catch (RuntimeException $e) {
+        if (!isset($msg['message_thread_id'])) throw $e;
+        unset($msg['message_thread_id']); // tópico não existe mais: manda no General
+        $r = tgbot_call('sendMessage', $msg);
+    }
     $mid = (int)($r['result']['message_id'] ?? 0);
     set_setting($lastKey, (string)$mid);
     $mins = (int)setting('tgbot_welcome_del', '0');
