@@ -267,7 +267,10 @@
       f.src = p.url;
       f.setAttribute('allowfullscreen', '');
       f.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');
-      f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation');
+      f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      if (PM.sandbox) {
+        f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation');
+      }
       f.setAttribute('frameborder', '0');
       f.setAttribute('scrolling', 'no');
       box.innerHTML = '';
@@ -376,10 +379,22 @@
   $$('[data-player-box]').forEach(function (box) {
     var bar = document.createElement('div');
     bar.className = 'player-bar';
-    var hasMulti = box.parentNode && box.parentNode.querySelectorAll('.server').length > 1;
-    bar.innerHTML = '<span class="player-tip">' + (hasMulti ? 'Não abriu ou deu erro? Troque de player acima' : 'Dica: gire o celular para assistir maior') + '</span><button type="button" class="btn btn-sm btn-glass" data-fs>' + fsIcon + ' Tela cheia</button>';
-    box.parentNode.insertBefore(bar, box.nextSibling);
+    var wrap = box.parentNode;
+    var hasMulti = wrap && wrap.querySelectorAll('.server').length > 1;
+    bar.innerHTML = '<span class="player-tip">' + (hasMulti ? 'Não abriu ou deu erro? Troque de player acima' : 'Dica: gire o celular para assistir maior') + '</span>'
+      + '<span style="display:flex;gap:8px;align-items:center">'
+      + (hasMulti ? '<button type="button" class="btn btn-sm btn-glass" data-next-srv>Próximo player ›</button>' : '')
+      + '<button type="button" class="btn btn-sm btn-glass" data-fs>' + fsIcon + ' Tela cheia</button></span>';
+    wrap.insertBefore(bar, box.nextSibling);
     bar.querySelector('[data-fs]').addEventListener('click', function () { goFull(box); });
+    var nxtSrv = bar.querySelector('[data-next-srv]');
+    if (nxtSrv) nxtSrv.addEventListener('click', function () {
+      var btns = $$('.server', wrap);
+      if (btns.length < 2) return;
+      var curIdx = btns.findIndex(function (b) { return b.classList.contains('active'); });
+      var nextBtn = btns[(curIdx + 1) % btns.length];
+      if (nextBtn) nextBtn.click();
+    });
     // Se trocar de player em tela cheia, o botão de sair continua lá
     new MutationObserver(function () {
       var full = box.classList.contains('expanded') || (document.fullscreenElement || document.webkitFullscreenElement) === box;

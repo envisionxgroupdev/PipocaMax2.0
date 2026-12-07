@@ -37,6 +37,7 @@ if (is_post()) {
         case 'players':
             set_setting('movie_player_templates', (string)($_POST['movie_player_templates'] ?? ''));
             set_setting('episode_player_templates', (string)($_POST['episode_player_templates'] ?? ''));
+            set_setting('embed_sandbox', isset($_POST['embed_sandbox']) ? '1' : '0');
             break;
         case 'ordem':
             $mm = [];
@@ -142,6 +143,12 @@ admin_header('Configurações', 'config');
         <h3 class="sub-title"><?= icon('series') ?> Players de episódios (séries e animes)</h3>
         <div class="api-builder" data-builder="episode" data-vars="tmdb_id,imdb_id,temporada,episodio,temporada2,episodio2"></div>
         <textarea name="episode_player_templates" hidden><?= e(setting('episode_player_templates')) ?></textarea>
+
+        <label class="toggle-row" style="margin-top:12px">
+          <div><b>Ativar sandbox nos iframes de embed</b><small>Bloqueia redirecionamentos de anúncios dentro do player, mas pode quebrar APIs como WarezCDN/SuperFlix ou verificações do Cloudflare. Deixe desligado se os players derem erro ou 404.</small></div>
+          <input type="checkbox" name="embed_sandbox" value="1" <?= setting('embed_sandbox', '0') === '1' ? 'checked' : '' ?>>
+          <span class="switch-ui"></span>
+        </label>
 
         <button class="btn btn-red btn-lg">Salvar players</button>
       </form>

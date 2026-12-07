@@ -65,6 +65,9 @@ function linkcheck_probe(string $url, string $kind = 'embed'): array
             if ($body !== '' && preg_match('/<(title|h1)[^>]*>[^<]*(404|not found|removed|deleted|unavailable)[^<]*<\/(title|h1)>/i', $body)) {
                 return ['status' => 'broken', 'code' => $code, 'msg' => 'Página indica vídeo removido/indisponível', 'ms' => $ms];
             }
+            if ($body !== '' && preg_match('/(Just a moment\.\.\.|Valida[çc][ãa]o segura|challenges\.cloudflare\.com|cf-turnstile)/i', $body)) {
+                return ['status' => 'warn', 'code' => $code, 'msg' => 'Desafio Cloudflare no embed (pode pedir verificação/falhar em iframe)', 'ms' => $ms];
+            }
         }
         return ['status' => 'ok', 'code' => $code, 'msg' => "Online (HTTP {$code} • {$ms} ms)", 'ms' => $ms];
     }
