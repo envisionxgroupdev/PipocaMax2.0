@@ -323,6 +323,14 @@
 
   function bindServers(wrap, box, autoplay) {
     var btns = $$('.server', wrap);
+    var panel = box && box.parentNode;
+    var bar = panel && $('.player-bar', panel);
+    if (bar) {
+      var multi = btns.length > 1;
+      var tip = $('.player-tip', bar), nxt = $('[data-next-srv]', bar);
+      if (tip) tip.textContent = multi ? 'Não abriu ou deu erro? Troque de player acima' : 'Dica: gire o celular para assistir maior';
+      if (nxt) nxt.hidden = !multi;
+    }
     btns.forEach(function (b) {
       b.addEventListener('click', function () {
         btns.forEach(function (x) { x.classList.remove('active'); });
@@ -383,7 +391,7 @@
     var hasMulti = wrap && wrap.querySelectorAll('.server').length > 1;
     bar.innerHTML = '<span class="player-tip">' + (hasMulti ? 'Não abriu ou deu erro? Troque de player acima' : 'Dica: gire o celular para assistir maior') + '</span>'
       + '<span style="display:flex;gap:8px;align-items:center">'
-      + (hasMulti ? '<button type="button" class="btn btn-sm btn-glass" data-next-srv>Próximo player ›</button>' : '')
+      + '<button type="button" class="btn btn-sm btn-glass" data-next-srv' + (hasMulti ? '' : ' hidden') + '>Próximo player ›</button>'
       + '<button type="button" class="btn btn-sm btn-glass" data-fs>' + fsIcon + ' Tela cheia</button></span>';
     wrap.insertBefore(bar, box.nextSibling);
     bar.querySelector('[data-fs]').addEventListener('click', function () { goFull(box); });
