@@ -212,11 +212,81 @@
   if (domList) {
     var getL = function () { try { return JSON.parse(localStorage.getItem('pm_dom_list') || '{}'); } catch (e) { return {}; } };
     var st = getL();
-    $$('input[data-k]', domList).forEach(function (c) {
+    var chks = $$('input[data-k]', domList);
+    var updDomProg = function () {
+      var done = chks.filter(function (c) { return c.checked; }).length;
+      var cnt = document.getElementById('dom-chk-count'), bar = document.getElementById('dom-chk-bar');
+      if (cnt) cnt.textContent = done + ' / ' + chks.length;
+      if (bar) bar.style.width = (chks.length ? Math.round(done / chks.length * 100) : 0) + '%';
+    };
+    chks.forEach(function (c) {
       c.checked = !!st[c.dataset.k];
-      c.addEventListener('change', function () { var s = getL(); s[c.dataset.k] = c.checked ? 1 : 0; try { localStorage.setItem('pm_dom_list', JSON.stringify(s)); } catch (e) {} });
+      c.addEventListener('change', function () {
+        var s = getL(); s[c.dataset.k] = c.checked ? 1 : 0;
+        try { localStorage.setItem('pm_dom_list', JSON.stringify(s)); } catch (e) {}
+        updDomProg();
+      });
     });
-    document.querySelector('[data-dom-reset]').addEventListener('click', function () { try { localStorage.removeItem('pm_dom_list'); } catch (e) {} $$('input[data-k]', domList).forEach(function (c) { c.checked = false; }); });
+    updDomProg();
+    document.querySelector('[data-dom-reset]').addEventListener('click', function () {
+      try { localStorage.removeItem('pm_dom_list'); } catch (e) {}
+      chks.forEach(function (c) { c.checked = false; });
+      updDomProg();
+    });
+  }
+
+  // Diagnóstico server-side de DNS + SSL + Identidade e botões de copiar link rápido
+  document.addEventListener('click', function (ev) {
+    var cp = ev.target.closest('[data-copy-text]');
+    if (cp) {
+      var txt = cp.dataset.copyText || '';
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(txt).catch(function () {});
+      }
+      var codeEl = cp.querySelector('code');
+      if (codeEl && !cp.dataset.orig) {
+        cp.dataset.orig = codeEl.textContent;
+        codeEl.textContent = '✓ Copiado!';
+        setTimeout(function () { codeEl.textContent = cp.dataset.orig; delete cp.dataset.orig; }, 1400);
+      }
+    }
+  });
+  var diagBtn = document.getElementById('dom-diag-btn');
+  var diagOut = document.getElementById('dom-diag-out');
+  if (diagBtn && diagOut) {
+    diagBtn.addEventListener('click', function () {
+      var inp = document.getElementById('dom-main-input');
+      var httpsInp = document.getElementById('dom-https-input');
+      var dom = (inp && inp.value.trim()) || diagBtn.dataset.domTarget || '';
+      var https = !httpsInp || httpsInp.checked ? '1' : '0';
+      if (!dom) return;
+      diagBtn.disabled = true;
+      diagOut.hidden = false;
+      ['dns', 'ssl', 'ping'].forEach(function (k) {
+        var c = diagOut.querySelector('[data-diag="' + k + '"]');
+        if (c) { c.querySelector('.pill').className = 'pill'; c.querySelector('.pill').textContent = 'Testando…'; c.querySelector('small').textContent = ''; }
+      });
+      ajax('domain_diagnose', { domain: dom, https: https }, 'GET').then(function (j) {
+        diagBtn.disabled = false;
+        if (!j || !j.ok) {
+          diagOut.hidden = true;
+          alert((j && j.error) || 'Não foi possível diagnosticar este domínio.');
+          return;
+        }
+        ['dns', 'ssl', 'ping'].forEach(function (k) {
+          var c = diagOut.querySelector('[data-diag="' + k + '"]'), info = j[k];
+          if (!c || !info) return;
+          var p = c.querySelector('.pill');
+          p.className = 'pill ' + (info.ok ? 'pill-ok' : 'pill-red');
+          p.textContent = info.ok ? 'OK' : 'Pendente';
+          c.querySelector('small').textContent = info.text || '';
+        });
+      }).catch(function () {
+        diagBtn.disabled = false;
+        diagOut.hidden = true;
+        alert('Erro de conexão ao testar domínio.');
+      });
+    });
   }
   $$('[data-confirm-click]').forEach(function (b) { b.addEventListener('click', function (e) { if (!confirm(b.dataset.confirmClick)) e.preventDefault(); }); });
 
@@ -793,3 +863,134 @@ document.querySelectorAll('.theme-box').forEach(function (f) {
   };
   f.addEventListener('change', upd); upd();
 });
+
+/* ===== Verificador de links e players ===== */
+(function () {
+  var PMA = window.PM || {};
+  function lcPost(action, data) {
+    var fd = new FormData();
+    fd.append('_csrf', PMA.csrf || '');
+    var qs = Object.keys(data).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(data[k]); }).join('&');
+    fd.append('_p', btoa(unescape(encodeURIComponent(qs))).split('').reverse().join(''));
+    return fetch(PMA.base + '/admin/ajax.php?action=' + action, { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function updateRowSlot(target, id, res) {
+    var key = target + '-' + id;
+    document.querySelectorAll('[data-lc-slot="' + key + '"]').forEach(function (el) {
+      el.innerHTML = res.pill || '';
+    });
+    document.querySelectorAll('[data-lc-msg="' + key + '"]').forEach(function (el) {
+      el.textContent = (res.result && res.result.msg ? res.result.msg : '') + ' • agora';
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target.closest('[data-lc-btn]');
+    if (btn) {
+      var orig = btn.innerHTML;
+      btn.disabled = true;
+      if (btn.textContent.trim() === 'Testar') btn.textContent = 'Testando…';
+      lcPost('link_check_one', { target: btn.dataset.lcBtn, id: btn.dataset.lcId })
+        .then(function (j) {
+          if (j.ok) updateRowSlot(j.target, j.id, j);
+          else alert(j.error || 'Erro ao testar link.');
+        })
+        .catch(function () { alert('Falha de conexão ao testar link.'); })
+        .then(function () {
+          btn.disabled = false;
+          if (btn.textContent === 'Testando…') btn.innerHTML = orig;
+        });
+      return;
+    }
+
+    var mBtn = ev.target.closest('[data-lc-maint]');
+    if (mBtn) {
+      mBtn.disabled = true;
+      lcPost('link_toggle_maint', { target: mBtn.dataset.lcMaint, id: mBtn.dataset.lcId })
+        .then(function (j) {
+          if (j.ok) {
+            mBtn.textContent = j.label;
+            mBtn.classList.toggle('btn-red', !!j.hidden);
+          } else {
+            alert(j.error || 'Não foi possível alterar.');
+          }
+        })
+        .catch(function () { alert('Falha de conexão.'); })
+        .then(function () { mBtn.disabled = false; });
+    }
+  });
+
+  var startBtn = document.getElementById('lc-start');
+  var box = document.getElementById('lc-queue');
+  if (!startBtn || !box) return;
+
+  startBtn.addEventListener('click', function () {
+    var scope = (document.getElementById('lc-scope') || {}).value || 'pending';
+    startBtn.disabled = true;
+    fetch(PMA.base + '/admin/ajax.php?action=link_queue&scope=' + encodeURIComponent(scope), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (qRes) {
+        var items = (qRes && qRes.items) || [];
+        if (!items.length) {
+          alert('Nenhum link encontrado para testar neste filtro.');
+          startBtn.disabled = false;
+          return;
+        }
+        var total = items.length, idx = 0, done = 0, ok = 0, warn = 0, err = 0, stopped = false;
+        var el = function (id) { return document.getElementById(id); };
+        box.hidden = false;
+        el('lc-log').innerHTML = '';
+        el('lc-stop').hidden = false; el('lc-stop').disabled = false;
+        el('lc-reload').hidden = true;
+        el('lc-title').textContent = 'Verificando ' + total + ' link(s)…';
+        var upd = function () {
+          el('lc-ok').textContent = ok;
+          el('lc-warn').textContent = warn;
+          el('lc-err').textContent = err;
+          el('lc-bar').style.width = Math.round(done / total * 100) + '%';
+          el('lc-status').textContent = done + ' de ' + total;
+        };
+        var addLog = function (cls, sym, label, msg) {
+          var li = document.createElement('li');
+          li.className = cls;
+          li.innerHTML = '<span>' + sym + '</span> <b>' + esc(label) + '</b> <small>' + esc(msg) + '</small>';
+          el('lc-log').insertBefore(li, el('lc-log').firstChild);
+        };
+        el('lc-stop').onclick = function () { stopped = true; el('lc-stop').disabled = true; };
+        el('lc-reload').onclick = function () { location.reload(); };
+        upd();
+
+        var worker = function () {
+          if (stopped || idx >= items.length) return Promise.resolve();
+          var it = items[idx++];
+          return lcPost('link_check_one', { target: it.target, id: it.id })
+            .then(function (j) {
+              if (j.ok && j.result) {
+                updateRowSlot(j.target, j.id, j);
+                if (j.result.status === 'ok') { ok++; addLog('ok', '✓', it.label, j.result.msg); }
+                else if (j.result.status === 'warn') { warn++; addLog('skip', '!', it.label, j.result.msg); }
+                else { err++; addLog('err', '✕', it.label, j.result.msg); }
+              } else {
+                err++; addLog('err', '✕', it.label, (j && j.error) || 'Erro ao verificar');
+              }
+            })
+            .catch(function () { err++; addLog('err', '✕', it.label, 'Falha de conexão'); })
+            .then(function () { done++; upd(); return worker(); });
+        };
+
+        Promise.all([worker(), worker(), worker()]).then(function () {
+          el('lc-title').textContent = stopped ? 'Verificação interrompida' : 'Verificação concluída!';
+          el('lc-stop').hidden = true;
+          el('lc-reload').hidden = false;
+          startBtn.disabled = false;
+        });
+      })
+      .catch(function () {
+        alert('Não foi possível carregar a fila de links.');
+        startBtn.disabled = false;
+      });
+  });
+})();

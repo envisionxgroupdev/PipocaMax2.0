@@ -198,10 +198,15 @@ function site_url(string $path = ''): string
     if (function_exists('domain_main') && ($main = domain_main()) !== '') {
         return domain_scheme() . '://' . $main . ($path === '' ? BASE_URL . '/' : $path);
     }
-    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https')
-        || (($_SERVER['SERVER_PORT'] ?? '') == 443);
-    $host = preg_replace('/[^a-zA-Z0-9.\-:]/', '', $_SERVER['HTTP_HOST'] ?? 'localhost');
+    $https = function_exists('domain_request_https')
+        ? domain_request_https()
+        : ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https') || (($_SERVER['SERVER_PORT'] ?? '') == 443));
+    $rawHost = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? 'localhost')));
+    if (preg_match('/^([a-z0-9.-]+)(:\d{1,5})?$/', $rawHost, $hm) && !str_contains($hm[1], '..')) {
+        $host = $hm[1] . ($hm[2] ?? '');
+    } else {
+        $host = 'localhost';
+    }
     return ($https ? 'https' : 'http') . '://' . $host . ($path === '' ? BASE_URL . '/' : $path);
 }
 
@@ -257,12 +262,18 @@ function csrf_field(): string
     return '<input type="hidden" name="_csrf" value="' . e(csrf_token()) . '">';
 }
 
-function csrf_check(): void
+function csrf_check(bool $json = false, bool $log = true): void
 {
     $sent = $_POST['_csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
     if (!is_string($sent) || !hash_equals(csrf_token(), $sent)) {
-        pm_log_error('Token de segurança inválido (sessão expirada ou cookie bloqueado)');
+        if ($log) {
+            pm_log_error('Token de segurança inválido (sessão expirada ou cookie bloqueado)');
+        }
         http_response_code(419);
+        if ($json) {
+            header('Content-Type: application/json; charset=utf-8');
+            exit(json_encode(['error' => 'Sessão expirada. Atualize a página.', 'csrf_expired' => true], JSON_UNESCAPED_UNICODE));
+        }
         exit('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#0b0b0b;color:#eee;font-family:sans-serif;padding:40px;text-align:center"><h2 style="color:#e50914">Sessão expirada</h2><p>Volte, atualize a página e tente salvar de novo.</p><p><a style="color:#e50914" href="javascript:history.back()">Voltar</a></p></body>');
     }
 }

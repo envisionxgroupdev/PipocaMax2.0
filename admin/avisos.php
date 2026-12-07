@@ -7,6 +7,7 @@ $fields = function (): array {
     $pages = array_values(array_intersect(array_keys(ann_pages()), (array)($_POST['pages'] ?? [])));
     $btnUrl = in_str('btn_url');
     if ($btnUrl !== '' && !preg_match('~^(https?://|/)~i', $btnUrl)) $btnUrl = 'https://' . $btnUrl;
+    $btnUrl = clean_url($btnUrl, true);
     return [
         'title' => mb_substr(in_str('title'), 0, 120),
         'message' => mb_substr(trim((string)($_POST['message'] ?? '')), 0, 600),

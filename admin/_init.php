@@ -13,6 +13,7 @@ function admin_header(string $title, string $active = ''): void
     $u = current_user();
     $openReports = (int)q_val("SELECT COUNT(*) FROM reports WHERE status = 'open'");
     $pendingReq = req_pending_count();
+    $brokenLinks = linkcheck_broken_count();
     $menu = [
         ['dashboard', 'index.php', 'Dashboard', 'grid'],
         ['conteudos', 'conteudos.php', 'Conteúdos', 'film'],
@@ -31,6 +32,7 @@ function admin_header(string $title, string $active = ''): void
         ['seo', 'seo.php', 'SEO', 'search'],
         ['dominio', 'dominio.php', 'Domínio', 'globe'],
         ['reportes', 'reportes.php', 'Reportes', 'flag', $openReports],
+        ['verificador', 'verificador.php', 'Verificador de links', 'link', $brokenLinks],
         ['config', 'configuracoes.php', 'Configurações', 'settings'],
     ];
     ?><!doctype html>
@@ -121,10 +123,12 @@ function players_editor(array $players, string $owner, int $ownerId, string $bac
           <input name="quality" value="<?= e($p['quality']) ?>" placeholder="Qualidade" class="w-small" list="qualities">
           <label class="maint-toggle" title="Em manutenção: só o admin vê funcionando"><input type="checkbox" name="maint" value="1" <?= !empty($p['maint']) ? 'checked' : '' ?> data-maint-toggle> <?= icon('wrench') ?> Manutenção</label>
           <input name="maint_msg" value="<?= e($p['maint_msg'] ?? '') ?>" placeholder="Mensagem para os visitantes (vazio = mensagem padrão)" class="w-url maint-msg" maxlength="255" <?= empty($p['maint']) ? 'hidden' : '' ?>>
+          <span class="lc-slot" data-lc-slot="player-<?= (int)$p['id'] ?>"><?= !empty($p['check_status']) ? linkcheck_pill($p['check_status'], isset($p['check_code']) ? (int)$p['check_code'] : null, $p['check_msg'] ?? null) : '' ?></span>
           <div class="row-actions">
             <button name="action" value="up" class="btn-ghost" title="Subir" <?= $i === 0 ? 'disabled' : '' ?>>↑</button>
             <button name="action" value="down" class="btn-ghost" title="Descer" <?= $i === count($players) - 1 ? 'disabled' : '' ?>>↓</button>
-            <a class="btn-ghost" href="<?= e($p['url']) ?>" target="_blank" rel="noopener" title="Testar"><?= icon('external') ?></a>
+            <button type="button" class="btn-ghost" title="Verificar link agora" data-lc-btn="player" data-lc-id="<?= (int)$p['id'] ?>"><?= icon('link') ?></button>
+            <a class="btn-ghost" href="<?= e($p['url']) ?>" target="_blank" rel="noopener" title="Abrir link"><?= icon('external') ?></a>
             <button name="action" value="save" class="btn btn-sm">Salvar</button>
             <button name="action" value="delete" class="btn-ghost danger" title="Excluir" data-confirm-click="Excluir este player?"><?= icon('trash') ?></button>
           </div>

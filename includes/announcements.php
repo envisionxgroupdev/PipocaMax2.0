@@ -69,8 +69,9 @@ function ann_render(array $a, bool $preview = false): string
 {
     $pos = $a['position'];
     $style = isset(ann_styles()[$a['style']]) ? $a['style'] : 'red';
-    $btn = trim((string)$a['btn_text']) !== '' && trim((string)$a['btn_url']) !== ''
-        ? '<a class="ann-btn" href="' . e($a['btn_url']) . '"' . (!empty($a['new_tab']) ? ' target="_blank" rel="noopener"' : '') . ' data-ann-click>' . e($a['btn_text']) . '</a>' : '';
+    $btnUrl = clean_url((string)($a['btn_url'] ?? ''), true);
+    $btn = trim((string)$a['btn_text']) !== '' && $btnUrl !== ''
+        ? '<a class="ann-btn" href="' . e($btnUrl) . '"' . (!empty($a['new_tab']) ? ' target="_blank" rel="noopener"' : '') . ' data-ann-click>' . e($a['btn_text']) . '</a>' : '';
     $close = !empty($a['dismissible']) ? '<button type="button" class="ann-x" aria-label="Fechar aviso" data-ann-close>&times;</button>' : '';
     $text = ($a['title'] !== '' ? '<b>' . e($a['title']) . '</b> ' : '') . '<span>' . nl2br(e($a['message'])) . '</span>';
     $attrs = ' data-ann="' . e(ann_ver($a)) . '" data-pos="' . $pos . '"' . ($pos === 'popup' ? ' data-freq="' . e($a['freq'] ?: 'once') . '" data-delay="' . (int)$a['delay_sec'] . '"' : '') . ($preview ? ' data-preview' : '');

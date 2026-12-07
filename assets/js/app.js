@@ -376,7 +376,8 @@
   $$('[data-player-box]').forEach(function (box) {
     var bar = document.createElement('div');
     bar.className = 'player-bar';
-    bar.innerHTML = '<span class="player-tip">Dica: gire o celular para assistir maior</span><button type="button" class="btn btn-sm btn-glass" data-fs>' + fsIcon + ' Tela cheia</button>';
+    var hasMulti = box.parentNode && box.parentNode.querySelectorAll('.server').length > 1;
+    bar.innerHTML = '<span class="player-tip">' + (hasMulti ? 'Não abriu ou deu erro? Troque de player acima' : 'Dica: gire o celular para assistir maior') + '</span><button type="button" class="btn btn-sm btn-glass" data-fs>' + fsIcon + ' Tela cheia</button>';
     box.parentNode.insertBefore(bar, box.nextSibling);
     bar.querySelector('[data-fs]').addEventListener('click', function () { goFull(box); });
     // Se trocar de player em tela cheia, o botão de sair continua lá
@@ -399,7 +400,7 @@
   /* ---------- Continuar assistindo ---------- */
   // Conta: salva no servidor. Visitante: cookie pm_cw ("conteudo-episodio-segundos-duracao", separados por _)
   var CW = (function () {
-    var KEY = 'pm_cw', MAX = 20, lastSend = 0, pending = null, timer = null;
+    var KEY = 'pm_cw', MAX = 20, lastSend = 0, pending = null, timer = null, sessionExpired = false;
     var read = function () {
       var m = document.cookie.match(/(?:^|; )pm_cw=([^;]*)/);
       if (!m) return [];
@@ -412,19 +413,35 @@
       var v = list.slice(0, MAX).map(function (x) { return x.c + '-' + (x.e || '') + '-' + Math.floor(x.t || 0) + '-' + Math.floor(x.d || 0); }).join('_');
       document.cookie = KEY + '=' + v + '; path=' + (PM.base || '') + '/; max-age=' + (v ? 15552000 : 0) + '; samesite=lax';
     };
+    var saveCookie = function (it) {
+      var list = read(), old = null;
+      list = list.filter(function (x) { if (x.c === it.c) { old = x; return false; } return true; });
+      if (it.t === undefined) { it.t = old && (old.e || 0) === (it.e || 0) ? old.t : 0; it.d = old && (old.e || 0) === (it.e || 0) ? old.d : 0; }
+      list.unshift(it);
+      write(list);
+    };
     var send = function (it, now) {
+      if (sessionExpired) { saveCookie(it); return; }
       pending = it;
       var go = function () {
         if (!pending) return;
         var x = pending; pending = null; lastSend = Date.now();
-        post('cw_save', { c: x.c, e: x.e || 0, t: Math.floor(x.t || 0), d: Math.floor(x.d || 0) }).catch(function () {});
+        post('cw_save', { c: x.c, e: x.e || 0, t: Math.floor(x.t || 0), d: Math.floor(x.d || 0) })
+          .then(function (j) {
+            if (j && (j._status === 419 || j.csrf_expired)) {
+              sessionExpired = true;
+              clearTimeout(timer);
+              saveCookie(x);
+            }
+          })
+          .catch(function () {});
       };
       clearTimeout(timer);
       if (now || Date.now() - lastSend > 20000) go(); else timer = setTimeout(go, 20000);
     };
     // Ao sair da página, manda o último tempo que ficou pendente
     window.addEventListener('pagehide', function () {
-      if (!pending || !navigator.sendBeacon) return;
+      if (!pending || sessionExpired || !navigator.sendBeacon) return;
       var fd = new FormData(), x = pending; pending = null;
       fd.append('_csrf', PM.csrf); fd.append('c', x.c); fd.append('e', x.e || 0); fd.append('t', Math.floor(x.t || 0)); fd.append('d', Math.floor(x.d || 0));
       navigator.sendBeacon(api('action=cw_save'), fd);
@@ -432,15 +449,11 @@
     return {
       // it = { c, e, t, d }; sem t = só abriu (mantém onde parou se for o mesmo episódio)
       put: function (it, now) {
-        if (PM.logged) { send(it, now); return; }
-        var list = read(), old = null;
-        list = list.filter(function (x) { if (x.c === it.c) { old = x; return false; } return true; });
-        if (it.t === undefined) { it.t = old && (old.e || 0) === (it.e || 0) ? old.t : 0; it.d = old && (old.e || 0) === (it.e || 0) ? old.d : 0; }
-        list.unshift(it);
-        write(list);
+        if (PM.logged && !sessionExpired) { send(it, now); return; }
+        saveCookie(it);
       },
       remove: function (c) {
-        if (PM.logged) { pending = null; clearTimeout(timer); post('cw_remove', { c: c }).catch(function () {}); return; }
+        if (PM.logged && !sessionExpired) { pending = null; clearTimeout(timer); post('cw_remove', { c: c }).catch(function () {}); return; }
         write(read().filter(function (x) { return x.c !== c; }));
       }
     };

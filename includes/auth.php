@@ -63,7 +63,7 @@ const REMEMBER_DAYS = 30;
 function remember_cookie_set(string $value, int $expires): void
 {
     if (headers_sent()) return;
-    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $secure = function_exists('domain_request_https') ? domain_request_https() : ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
     setcookie(REMEMBER_COOKIE, $value, [
         'expires' => $expires,
         'path' => BASE_URL === '' ? '/' : BASE_URL . '/',

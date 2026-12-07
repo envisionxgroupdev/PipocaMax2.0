@@ -188,6 +188,55 @@ try {
             $eps = $type === 'movie' ? 0 : (int)q_val('SELECT COUNT(*) FROM episodes WHERE content_id = ?', [$id]);
             json_out(['ok' => true, 'item' => $item, 'id' => $id, 'title' => $c['title'], 'year' => $c['year'], 'poster' => img($c['poster'], 'w92'), 'episodes' => $eps, 'updated' => (bool)$existing]);
 
+        case 'link_queue':
+            $scope = in_str('scope', 'all');
+            if (!in_array($scope, ['all', 'players', 'channels', 'pending'], true)) $scope = 'all';
+            $limit = max(1, min(1000, in_int('limit', 500)));
+            json_out(['ok' => true, 'items' => linkcheck_queue_items($scope, $limit)]);
+
+        case 'link_check_one':
+            if (!is_post()) json_out(['error' => 'Método inválido'], 405);
+            csrf_check();
+            $target = in_str('target') === 'channel' ? 'channel' : 'player';
+            $id = in_int('id');
+            $row = $target === 'channel'
+                ? q_one('SELECT id, name, url, kind FROM channels WHERE id = ?', [$id])
+                : q_one('SELECT id, name, url, kind FROM players WHERE id = ?', [$id]);
+            if (!$row) json_out(['ok' => false, 'error' => 'Item não encontrado.']);
+            $res = linkcheck_probe((string)$row['url'], (string)$row['kind']);
+            linkcheck_save($target, $id, $res);
+            json_out([
+                'ok' => true,
+                'target' => $target,
+                'id' => $id,
+                'result' => $res,
+                'pill' => linkcheck_pill($res['status'], $res['code'], $res['msg']),
+            ]);
+
+        case 'link_toggle_maint':
+            if (!is_post()) json_out(['error' => 'Método inválido'], 405);
+            csrf_check();
+            $target = in_str('target') === 'channel' ? 'channel' : 'player';
+            $id = in_int('id');
+            if ($target === 'channel') {
+                $cur = q_val('SELECT status FROM channels WHERE id = ?', [$id]);
+                if (!$cur) json_out(['ok' => false, 'error' => 'Canal não encontrado.']);
+                $next = $cur === 'active' ? 'inactive' : 'active';
+                q('UPDATE channels SET status = ? WHERE id = ?', [$next, $id]);
+                json_out(['ok' => true, 'hidden' => $next === 'inactive', 'label' => $next === 'inactive' ? 'Reativar' : 'Desativar']);
+            }
+            $cur = q_val('SELECT maint FROM players WHERE id = ?', [$id]);
+            if ($cur === null) json_out(['ok' => false, 'error' => 'Player não encontrado.']);
+            $next = (int)$cur ? 0 : 1;
+            q('UPDATE players SET maint = ? WHERE id = ?', [$next, $id]);
+            json_out(['ok' => true, 'hidden' => (bool)$next, 'label' => $next ? 'Tirar manutenção' : 'Em manutenção']);
+
+        case 'domain_diagnose':
+            $dom = domain_clean(in_str('domain'));
+            if ($dom === '') json_out(['ok' => false, 'error' => 'Digite um domínio válido (ex.: pipocamax.com).']);
+            $https = in_str('https', '1') === '1';
+            json_out(domain_diagnose($dom, $https));
+
         default:
             json_out(['error' => 'Ação inválida'], 400);
     }

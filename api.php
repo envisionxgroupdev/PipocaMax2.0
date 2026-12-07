@@ -86,7 +86,7 @@ switch ($action) {
 
     case 'notif_seen':
         if (!is_post()) json_out(['error' => 'Método inválido'], 405);
-        csrf_check();
+        csrf_check(true, false);
         if ($u = current_user()) {
             $nid = in_int('id');
             q('UPDATE users SET notif_seen = ? WHERE id = ? AND notif_seen < ?', [$nid, $u['id'], $nid]);
@@ -96,7 +96,7 @@ switch ($action) {
     case 'cw_save':
         // Continuar assistindo (só conta; visitante guarda no próprio navegador)
         if (!is_post()) json_out(['error' => 'Método inválido'], 405);
-        csrf_check();
+        csrf_check(true, false);
         if ($u = current_user()) {
             $eid = in_int('e');
             cw_save((int)$u['id'], in_int('c'), $eid > 0 ? $eid : null, in_int('t'), in_int('d'));
@@ -105,7 +105,7 @@ switch ($action) {
 
     case 'cw_remove':
         if (!is_post()) json_out(['error' => 'Método inválido'], 405);
-        csrf_check();
+        csrf_check(true, false);
         if ($u = current_user()) cw_remove((int)$u['id'], in_int('c'));
         json_out(['ok' => true]);
 
@@ -122,7 +122,7 @@ switch ($action) {
     case 'req_add':
     case 'req_vote':
         if (!is_post()) json_out(['error' => 'Método inválido'], 405);
-        csrf_check();
+        csrf_check(true);
         $u = current_user();
         if (!$u) json_out(['error' => 'Entre na sua conta para pedir.', 'login' => true], 401);
         try {
@@ -134,7 +134,7 @@ switch ($action) {
 
     case 'favorite':
         if (!is_post()) json_out(['error' => 'Método inválido'], 405);
-        csrf_check();
+        csrf_check(true);
         $u = current_user();
         if (!$u) {
             json_out(['error' => 'Entre na sua conta para usar a Minha Lista.', 'login' => true], 401);
@@ -152,7 +152,7 @@ switch ($action) {
 
     case 'report':
         if (!is_post()) json_out(['error' => 'Método inválido'], 405);
-        csrf_check();
+        csrf_check(true);
         $last = $_SESSION['last_report'] ?? 0;
         if (time() - $last < 30 || sec_count('report', 3600) >= 10) {
             json_out(['error' => 'Aguarde alguns segundos antes de enviar outro aviso.'], 429);

@@ -68,9 +68,13 @@ if (!headers_sent()) {
 }
 
 if (session_status() === PHP_SESSION_NONE) {
+    ini_set('session.gc_maxlifetime', '28800');
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
-    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https'
+        || strtolower((string)($_SERVER['HTTP_CF_VISITOR'] ?? '')) === '{"scheme":"https"}'
+        || (($_SERVER['SERVER_PORT'] ?? '') == 443);
     if ($secure && !headers_sent()) header('Strict-Transport-Security: max-age=15552000');
     session_name('pipocamax');
     session_set_cookie_params([
@@ -120,6 +124,7 @@ require_once __DIR__ . '/continue.php';
 require_once __DIR__ . '/requests.php';
 require_once __DIR__ . '/themes.php';
 require_once __DIR__ . '/community.php';
+require_once __DIR__ . '/linkcheck.php';
 
 try {
     db();
@@ -356,5 +361,16 @@ if ((int)setting('db_version', '1') < 18) {
         CONSTRAINT fk_rt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     set_setting('db_version', '18');
+}
+if ((int)setting('db_version', '1') < 19) {
+    // Verificador de links e players quebrados
+    foreach (['players', 'channels'] as $tbl) {
+        try { q("ALTER TABLE {$tbl} ADD COLUMN check_status VARCHAR(10) NULL"); } catch (Throwable $e) {}
+        try { q("ALTER TABLE {$tbl} ADD COLUMN check_code SMALLINT NULL"); } catch (Throwable $e) {}
+        try { q("ALTER TABLE {$tbl} ADD COLUMN check_msg VARCHAR(160) NULL"); } catch (Throwable $e) {}
+        try { q("ALTER TABLE {$tbl} ADD COLUMN checked_at DATETIME NULL"); } catch (Throwable $e) {}
+        try { q("CREATE INDEX idx_{$tbl}_check ON {$tbl} (check_status, checked_at)"); } catch (Throwable $e) {}
+    }
+    set_setting('db_version', '19');
 }
 refresh_current_user();
