@@ -13,18 +13,36 @@ function ad_slots(): array
     ];
 }
 
+function ads_preview_mode(): bool
+{
+    return is_admin() && isset($_GET['ver_anuncios']) && $_GET['ver_anuncios'] === '1';
+}
+
 function ads_visible(): bool
 {
+    if (ads_preview_mode()) return true;
     return !(setting('ads_hide_admin', '1') === '1' && is_admin());
 }
 
 function ad_slot(string $name): string
 {
-    if (setting('ad_' . $name . '_on') !== '1' || !ads_visible()) return '';
+    $preview = ads_preview_mode();
+    if (!$preview && (setting('ad_' . $name . '_on') !== '1' || !ads_visible())) return '';
     $code = (string)setting('ad_' . $name);
-    if (trim($code) === '') return '';
+    if (!$preview && trim($code) === '') return '';
     $dev = setting('ad_' . $name . '_dev', 'all');
-    return '<div class="ad-slot ad-' . e($name) . ' ad-dev-' . e($dev) . '">' . $code . '</div>';
+    $cls = 'ad-slot ad-' . e($name) . ' ad-dev-' . e($dev);
+    if ($preview) {
+        $slots = ad_slots();
+        $label = $slots[$name][0] ?? $name;
+        $on = setting('ad_' . $name . '_on') === '1';
+        $hasCode = trim($code) !== '';
+        $status = !$on ? 'desativado' : (!$hasCode ? 'sem código' : 'ativo');
+        $cls .= ' ad-preview';
+        $inner = $hasCode ? $code : '<span class="ad-preview-empty">Nenhum código salvo neste espaço.</span>';
+        return '<div class="' . $cls . '" data-ad-preview="' . e($label . ' • ' . $status) . '">' . $inner . '</div>';
+    }
+    return '<div class="' . $cls . '">' . $code . '</div>';
 }
 
 function custom_code(string $where): string

@@ -109,8 +109,15 @@ $nav = [
     </div>
   </div>
 </header>
-<?php if (setting('maintenance') === '1' && is_admin()): ?>
-  <div class="maint-bar">Modo manutenção ATIVO — só administradores estão vendo o site. <a href="<?= e(url('admin/configuracoes.php')) ?>">Desativar</a></div>
+<?php if ((setting('maintenance') === '1' && is_admin()) || ads_preview_mode()): ?>
+  <div class="maint-stack">
+    <?php if (setting('maintenance') === '1' && is_admin()): ?>
+      <div class="maint-bar">Modo manutenção ATIVO — só administradores estão vendo o site. <a href="<?= e(url('admin/configuracoes.php')) ?>">Desativar</a></div>
+    <?php endif; ?>
+    <?php if (ads_preview_mode()): ?>
+      <div class="maint-bar ad-preview-bar">Pré-visualização de anúncios ativa — as bordas mostram onde cada banner aparece. <a href="<?= e(url('admin/anuncios.php')) ?>">Voltar ao painel</a> · <a href="<?= e(strtok($_SERVER['REQUEST_URI'], '?') ?: url()) ?>">Sair da prévia</a></div>
+    <?php endif; ?>
+  </div>
 <?php endif; ?>
 <main class="main">
 <?php $fl = flashes(); if ($fl): ?><div class="container flash-wrap"><?= $fl ?></div><?php endif; ?>

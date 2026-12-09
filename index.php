@@ -84,9 +84,10 @@ require __DIR__ . '/includes/header.php';
 </section>
 <?php endif; ?>
 
+<?= ad_slot('home_top') ?>
+
 <div class="rows">
   <?= $cwRow ?>
-  <?= ad_slot('home_top') ?>
   <?= render_row('Lançamentos', $releases, page_url('lancamentos'), 'lancamentos') ?>
   <?= render_row('Em alta no ' . site_name(), $top) ?>
   <?= tg_render('home') ?>

@@ -45,16 +45,32 @@ admin_header('Anúncios e códigos', 'anuncios');
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2><?= icon('grid') ?> Espaços de anúncio</h2><span class="pill <?= $activeAds ? 'pill-ok' : '' ?>"><?= $activeAds ?> ativo(s)</span></div>
-    <p class="muted small">Cole o código do banner (HTML ou script da sua rede de anúncios) no espaço onde quer que ele apareça. Ligue a chave para ativar.</p>
+    <div class="panel-head">
+      <h2><?= icon('grid') ?> Espaços de anúncio</h2>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="pill <?= $activeAds ? 'pill-ok' : '' ?>"><?= $activeAds ?> ativo(s)</span>
+        <a class="btn btn-sm btn-ghost" href="<?= e(url('?ver_anuncios=1')) ?>" target="_blank" rel="noopener"><?= icon('eye') ?> Pré-visualizar no site</a>
+      </div>
+    </div>
+    <p class="muted small">Cole o código do banner (HTML, iframe ou script de banner) no espaço onde quer que ele apareça e ligue a chave para ativar. Tags globais sem banner (como pop-under) devem ficar em <b>Códigos do site</b> acima.</p>
+    <?php if (setting('ads_hide_admin', '1') === '1'): ?>
+      <p class="muted small" style="background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.35);color:#ffd584;padding:10px 12px;border-radius:8px;margin-bottom:12px">
+        A opção <b>Esconder os anúncios quando eu estiver logado</b> está marcada abaixo — navegando normalmente como administrador você não verá os banners. Use <b>Pré-visualizar no site</b> acima (ou abra em aba anônima) para conferir os espaços sem sair da conta.
+      </p>
+    <?php endif; ?>
     <div class="slots">
-      <?php foreach (ad_slots() as $k => [$label, $help]): $on = setting('ad_' . $k . '_on') === '1'; $dev = setting('ad_' . $k . '_dev', 'all'); ?>
+      <?php foreach (ad_slots() as $k => [$label, $help]): $rawCode = (string)setting('ad_' . $k); $hasCode = trim($rawCode) !== ''; $on = setting('ad_' . $k . '_on') === '1'; $dev = setting('ad_' . $k . '_dev', 'all'); ?>
         <div class="slot<?= $on ? ' on' : '' ?>">
           <div class="code-head">
             <div><b><?= e($label) ?></b><small><?= e($help) ?></small></div>
             <label class="mini-toggle"><input type="checkbox" name="ad_<?= $k ?>_on" value="1" <?= $on ? 'checked' : '' ?>><span class="switch-ui"></span></label>
           </div>
-          <textarea name="ad_<?= $k ?>" rows="4" spellcheck="false" placeholder="Código do anúncio…"><?= e(setting('ad_' . $k)) ?></textarea>
+          <textarea name="ad_<?= $k ?>" rows="4" spellcheck="false" placeholder="Código do anúncio…"><?= e($rawCode) ?></textarea>
+          <?php if ($on && !$hasCode): ?>
+            <small style="display:block;margin-top:6px;color:#e3b341">Chave ligada, mas nenhum código foi colado neste espaço.</small>
+          <?php elseif (!$on && $hasCode): ?>
+            <small style="display:block;margin-top:6px;color:#e3b341">Código salvo, mas a chave acima está desligada.</small>
+          <?php endif; ?>
           <div class="seg small">
             <?php foreach (['all' => 'PC e celular', 'desktop' => 'Só PC', 'mobile' => 'Só celular'] as $dk => $dl): ?>
               <label><input type="radio" name="ad_<?= $k ?>_dev" value="<?= $dk ?>" <?= $dev === $dk ? 'checked' : '' ?>><span><?= $dl ?></span></label>
