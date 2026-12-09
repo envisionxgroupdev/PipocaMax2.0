@@ -51,3 +51,24 @@ function custom_code(string $where): string
     if (setting('code_skip_admin') === '1' && is_admin()) return '';
     return (string)setting('code_' . $where);
 }
+
+function vast_config(): ?array
+{
+    if (setting('vast_on') !== '1' || !ads_visible()) return null;
+    $url = clean_url((string)setting('vast_url'));
+    if ($url === '') return null;
+    $skipRaw = setting('vast_skip', '5');
+    $skip = $skipRaw === '' ? 5 : (int)$skipRaw;
+    $noticeSec = max(0, min(10, (int)setting('vast_notice_sec', '2')));
+    $freq = setting('vast_freq', 'once_content');
+    if (!in_array($freq, ['always', 'once_content', '3m', '5m', '10m', '30m'], true)) $freq = 'once_content';
+    return [
+        'url' => $url,
+        'skip' => $skip,
+        'noticeSec' => $noticeSec,
+        'noticeText' => trim((string)setting('vast_notice_text')) ?: 'Para manter o site gratuito, você verá um breve anúncio antes do vídeo.',
+        'freq' => $freq,
+        'tv' => setting('vast_on_tv', '0') === '1',
+        'color' => setting('vjs_color') ?: '#e50914',
+    ];
+}
