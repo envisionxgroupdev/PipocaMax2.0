@@ -125,13 +125,13 @@ function xtream_sync_catalog(): array
     $vodByTmdb = []; $seriesByTmdb = [];
     foreach ($vod as $item) {
         if (!is_array($item)) continue;
-        $tmdb = (int)($item['tmdb'] ?? $item['tmdb_id'] ?? 0);
+        $tmdb = (int)preg_replace('/\D+/', '', (string)($item['tmdb'] ?? $item['tmdb_id'] ?? '0'));
         $id = (int)($item['stream_id'] ?? 0);
         if ($tmdb > 0 && $id > 0 && !isset($vodByTmdb[$tmdb])) $vodByTmdb[$tmdb] = $item;
     }
     foreach ($series as $item) {
         if (!is_array($item)) continue;
-        $tmdb = (int)($item['tmdb'] ?? $item['tmdb_id'] ?? 0);
+        $tmdb = (int)preg_replace('/\D+/', '', (string)($item['tmdb'] ?? $item['tmdb_id'] ?? '0'));
         $id = (int)($item['series_id'] ?? 0);
         if ($tmdb > 0 && $id > 0 && !isset($seriesByTmdb[$tmdb])) $seriesByTmdb[$tmdb] = $item;
     }
@@ -185,8 +185,10 @@ function xtream_player(array $content, ?int $episodeId = null): ?array
     $entry = $map[$key] ?? null;
     if (!is_array($entry) || empty($entry['id'])) return null;
     return [
-        'id' => -200, 'name' => setting('xtream_player_name') ?: 'Xtream Codes',
-        'kind' => 'videojs', 'audio' => '', 'quality' => '',
+        'id' => -200, 'name' => setting('xtream_player_name') ?: 'Player PipocaMax',
+        'kind' => 'videojs',
+        'audio' => (string)setting('xtream_player_audio', ''),
+        'quality' => (string)setting('xtream_player_quality', ''),
         'url' => site_url(url('api.php')) . '?action=xtream_src&c=' . $cid . ($episodeId ? '&e=' . $episodeId : ''),
         'resolve' => 1, 'test' => false,
     ];

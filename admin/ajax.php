@@ -73,13 +73,30 @@ try {
             $cid = in_int('c');
             $c = q_one('SELECT id, type, tmdb_id, imdb_id, slug FROM contents WHERE id = ?', [$cid]);
             if (!$c) json_out(['error' => 'Título não encontrado.']);
-            $season = $episode = null;
+            $season = $episode = $epId = null;
             if ($c['type'] !== 'movie') {
-                $e = q_one('SELECT e.episode_number, s.season_number FROM episodes e JOIN seasons s ON s.id = e.season_id WHERE e.content_id = ? ORDER BY s.season_number, e.episode_number LIMIT 1', [$cid]);
-                [$season, $episode] = $e ? [(int)$e['season_number'], (int)$e['episode_number']] : [1, 1];
+                $e = q_one('SELECT e.id, e.episode_number, s.season_number FROM episodes e JOIN seasons s ON s.id = e.season_id WHERE e.content_id = ? ORDER BY s.season_number, e.episode_number LIMIT 1', [$cid]);
+                if ($e) {
+                    $epId = (int)$e['id'];
+                    $season = (int)$e['season_number'];
+                    $episode = (int)$e['episode_number'];
+                } else {
+                    [$season, $episode] = [1, 1];
+                }
+            }
+            if (setting('xtream_on', '0') === '1' && function_exists('xtream_resolve_stream')) {
+                $xUrl = xtream_resolve_stream($cid, (int)$epId);
+                if ($xUrl !== '') {
+                    json_out(['api' => 'Xtream', 'url' => $xUrl, 'ep' => $season ? "T{$season}E{$episode}" : '']);
+                }
             }
             $apiUrl = vjs_api_url($c, $season, $episode);
-            if (!$apiUrl) json_out(['error' => 'Preencha (e salve) o link da API' . ($season ? ' para episódios' : ' para filmes') . ' — ou este título não tem o dado que o link usa (ex.: IMDb).']);
+            if (!$apiUrl) {
+                $msg = setting('xtream_on', '0') === '1'
+                    ? 'Este título ainda não foi sincronizado no Xtream (verifique o TMDB ID e clique em Sincronizar catálogo).'
+                    : 'Configure e sincronize o Xtream Code antes de testar um título.';
+                json_out(['error' => $msg]);
+            }
             if (setting('vjs_api_mode', 'direct') !== 'json') json_out(['api' => $apiUrl, 'url' => $apiUrl, 'ep' => $season ? "T{$season}E{$episode}" : '']);
             try { $body = tv_http_get($apiUrl); } catch (Throwable $e) { json_out(['api' => $apiUrl, 'error' => 'A API não respondeu: ' . $e->getMessage()]); }
             $src = vjs_api_extract($body, trim((string)setting('vjs_api_field')));

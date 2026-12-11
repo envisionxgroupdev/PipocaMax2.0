@@ -397,6 +397,24 @@
       }).catch(function () { msg.textContent = 'Erro ao testar.'; });
     });
     document.getElementById('vjs-test-url').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); runTest(); } });
+
+    document.querySelectorAll('[data-vjs-tab]').forEach(function (tab) {
+      tab.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var id = tab.dataset.vjsTab;
+        document.querySelectorAll('[data-vjs-tab]').forEach(function (t) { t.classList.toggle('active', t === tab); });
+        document.querySelectorAll('[data-vjs-pane]').forEach(function (p) { p.hidden = p.dataset.vjsPane !== id; });
+        var abaInp = vjsForm.querySelector('input[name=aba]');
+        if (abaInp) abaInp.value = id;
+        if (history.replaceState) history.replaceState(null, '', '?aba=' + encodeURIComponent(id));
+      });
+    });
+    document.querySelectorAll('[data-vjs-preset]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var inp = vjsForm.querySelector('input[name=xtream_player_name]');
+        if (inp) inp.value = btn.dataset.vjsPreset;
+      });
+    });
   }
 
   // Notificações: título do site, modelos e prévia

@@ -572,6 +572,8 @@ function vjs_api_player(array $c, ?int $season = null, ?int $episode = null, ?in
 {
     if (function_exists('xtream_player') && ($xtreamPlayer = xtream_player($c, $episodeId))) return $xtreamPlayer;
     if (setting('vjs_api_on', '1') !== '1') return null;
+    $hasCustomApi = trim((string)setting('vjs_api_movie')) !== '' || trim((string)setting('vjs_api_episode')) !== '';
+    if (!$hasCustomApi) return null;
     $direct = vjs_api_enabled($season === null ? 'movie' : 'episode') ? vjs_api_url($c, $season, $episode) : null;
     if ($direct === null) {
         // ativado, mas sem vídeo para este título: aparece com uma mensagem em vez de sumir
