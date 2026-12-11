@@ -189,7 +189,7 @@ admin_header('Configurações', 'config');
         </div>
         <label class="field"><span><?= icon('wrench') ?> Mensagem padrão de manutenção (para quem não é admin)</span><input name="player_maint_msg" value="<?= e(setting('player_maint_msg')) ?>" placeholder="<?= e(player_maint_default_msg()) ?>" maxlength="255"></label>
         <p class="muted small">Em manutenção, o player continua aparecendo para os visitantes com a sua mensagem (sem abrir o vídeo); só você, logado como admin, vê e testa ele funcionando.</p>
-        <p class="muted small">Players novos da API aparecem aqui depois que você salvar em <b>API de players</b>. Dentro de "Players cadastrados no título", a ordem é a que você define em cada filme/episódio.</p>
+        <p class="muted small">Players novos aparecem aqui depois que você salvar em <b>API de players</b> ou conectar em <b>Player próprio (Xtream Code)</b>. Dentro de "Players cadastrados no título", a ordem é a que você define em cada filme/episódio.</p>
         <button class="btn btn-red btn-lg">Salvar ordem</button>
       </form>
     </section>

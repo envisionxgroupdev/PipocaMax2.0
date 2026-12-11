@@ -457,9 +457,13 @@ function player_order_api_keys(string $kind): array
 function player_order_items(string $kind): array
 {
     $items = [];
-    if (setting('vjs_api_on', '1') === '1') {
-        $items['vjs'] = ['vjs', setting('vjs_api_name') ?: 'Player Pipoca', 'Player próprio (Video.js)'];
-    }
+    $xtreamEnabled = setting('xtream_on', '0') === '1';
+    $xtreamConfigured = $xtreamEnabled || trim((string)setting('xtream_server')) !== '';
+    $vjsLabel = setting('xtream_player_name') ?: setting('vjs_api_name') ?: 'Player PipocaMax';
+    $vjsDesc = $xtreamEnabled
+        ? 'Player próprio (Xtream Code ativo • Video.js)'
+        : ($xtreamConfigured ? 'Player próprio (Xtream Code desativado)' : 'Player próprio (configure em Player próprio)');
+    $items['vjs'] = ['vjs', $vjsLabel, $vjsDesc];
     foreach (player_order_api_keys($kind) as $a) $items[$a['key']] = [$a['key'], $a['name'], 'API de players'];
     $items['manual'] = ['manual', 'Players cadastrados no título', 'Os que você adiciona em cada filme/episódio'];
     $saved = json_decode((string)setting('player_order_' . $kind, ''), true);
