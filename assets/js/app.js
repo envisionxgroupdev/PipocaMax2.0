@@ -260,8 +260,8 @@
   }
   function vastCanRun(box, p) {
     var cfg = PM.vast;
-    if (!cfg || (!cfg.url && !cfg.banner) || !p || p.maint === 1 || !/^https?:\/\//i.test(p.url || '')) return false;
-    if (cfg.mode === 'banner' && !cfg.banner) return false;
+    if (!cfg || (!cfg.url && !cfg.banner && !cfg.skipUrl) || !p || p.maint === 1 || !/^https?:\/\//i.test(p.url || '')) return false;
+    if (cfg.mode === 'banner' && !cfg.banner && !cfg.skipUrl) return false;
     if (box && box.hasAttribute('data-channel') && !cfg.tv) return false;
     if (PM.vastPreview) return true;
     var f = cfg.freq || 'once_content';
@@ -466,23 +466,36 @@
       box.innerHTML = '<div class="player-msg"><div class="spinner"></div></div>';
     }
 
+    var openSkipSponsor = function () {
+      if (cfg.skipUrl && /^https?:\/\//i.test(cfg.skipUrl)) {
+        try { window.open(cfg.skipUrl, '_blank', 'noopener'); } catch (e) {}
+      }
+    };
+
     var showBannerAd = function () {
-      if (aborted || box._playToken !== tok || !cfg.banner) { finish(); return; }
+      if (aborted || box._playToken !== tok || (!cfg.banner && !cfg.skipUrl)) { finish(); return; }
       vastMarkSeen(box);
       wrap.innerHTML = '';
       appendBg();
       var waitSec = cfg.skip > 0 ? cfg.skip : 5;
       var stage = document.createElement('div');
       stage.className = 'pm-vast-banner-box';
-      var fr = document.createElement('iframe');
-      fr.className = 'pm-vast-banner-frame';
-      fr.setAttribute('scrolling', 'no');
-      fr.setAttribute('title', 'Anúncio');
-      fr.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>'
-        + 'html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:system-ui,sans-serif;text-align:center}'
-        + 'img{max-width:100%;max-height:100%;height:auto;display:block}iframe{max-width:100%;border:0}a{display:inline-flex;align-items:center;justify-content:center;max-width:100%;max-height:100%}'
-        + '</style></head><body>' + cfg.banner + '</body></html>';
-      stage.appendChild(fr);
+      if (cfg.banner) {
+        var fr = document.createElement('iframe');
+        fr.className = 'pm-vast-banner-frame';
+        fr.setAttribute('scrolling', 'no');
+        fr.setAttribute('title', 'Anúncio');
+        fr.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>'
+          + 'html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:system-ui,sans-serif;text-align:center}'
+          + 'img{max-width:100%;max-height:100%;height:auto;display:block}iframe{max-width:100%;border:0}a{display:inline-flex;align-items:center;justify-content:center;max-width:100%;max-height:100%}'
+          + '</style></head><body>' + cfg.banner + '</body></html>';
+        stage.appendChild(fr);
+      } else {
+        var sp = document.createElement('div');
+        sp.className = 'pm-vast-sponsor';
+        sp.innerHTML = '<b>Espaço patrocinado</b><span>Aguarde a contagem e clique em <b>Pular anúncio ›</b> para abrir o player.</span>';
+        stage.appendChild(sp);
+      }
       wrap.appendChild(stage);
 
       var top = document.createElement('div');
@@ -492,7 +505,7 @@
 
       var bot = document.createElement('div');
       bot.className = 'pm-vast-bottom';
-      bot.innerHTML = '<span class="pm-vast-hint">Conteúdo gratuito mantido por anúncios</span>'
+      bot.innerHTML = '<span class="pm-vast-hint">' + (cfg.skipUrl ? 'Ao pular, o patrocinador abre em nova aba' : 'Conteúdo gratuito mantido por anúncios') + '</span>'
         + '<button type="button" class="pm-vast-btn pm-vast-skip" data-vskip disabled>Pular em ' + waitSec + 's</button>';
       wrap.appendChild(bot);
 
@@ -505,7 +518,9 @@
       var barFill = $('i', prog), timerEl = $('[data-vt]', top), skipBtn = $('[data-vskip]', bot);
       skipBtn.addEventListener('click', function (ev) {
         ev.stopPropagation();
-        if (!skipBtn.disabled) finish();
+        if (skipBtn.disabled) return;
+        openSkipSponsor();
+        finish();
       });
 
       var startTs = Date.now(), totalMs = waitSec * 1000;
@@ -536,7 +551,7 @@
       if (aborted || box._playToken !== tok) return;
       var ad = all[0];
       if (!ad || !ad.media) {
-        if (cfg.banner) { showBannerAd(); return; }
+        if (cfg.banner || cfg.skipUrl) { showBannerAd(); return; }
         if (preferBanner && cfg.url) {
           vastLoad(cfg.url, 0).then(function (ad2) {
             if (aborted || box._playToken !== tok) return;
@@ -610,6 +625,7 @@
         ev.stopPropagation();
         if (skipBtn.disabled) return;
         vastFire(ad.tracks.skip);
+        openSkipSponsor();
         finish();
       });
 

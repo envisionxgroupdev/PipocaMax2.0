@@ -59,8 +59,9 @@ function vast_config(): ?array
     if (!in_array($mode, ['vast', 'banner', 'alternate'], true)) $mode = 'vast';
     $url = clean_url((string)setting('vast_url'));
     $banner = trim((string)setting('vast_banner'));
-    if ($url === '' && $banner === '') return null;
-    if ($mode === 'banner' && $banner === '') return null;
+    $skipUrl = clean_url((string)setting('vast_skip_url'));
+    if ($url === '' && $banner === '' && $skipUrl === '') return null;
+    if ($mode === 'banner' && $banner === '' && $skipUrl === '') return null;
     $skipRaw = setting('vast_skip', '5');
     $skip = $skipRaw === '' ? 5 : (int)$skipRaw;
     $noticeSec = max(0, min(10, (int)setting('vast_notice_sec', '2')));
@@ -70,6 +71,7 @@ function vast_config(): ?array
         'mode' => $mode,
         'url' => $url,
         'banner' => $banner,
+        'skipUrl' => $skipUrl,
         'skip' => $skip,
         'noticeSec' => $noticeSec,
         'noticeText' => trim((string)setting('vast_notice_text')) ?: 'Para manter o site gratuito, você verá um breve anúncio antes do vídeo.',

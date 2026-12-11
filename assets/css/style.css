@@ -717,6 +717,9 @@ body.ann-has-bottom { padding-bottom: var(--ann-b, 0px); }
 .pm-vast-tap { position: relative; z-index: 5; }
 .pm-vast-banner-box { position: relative; z-index: 2; width: 100%; height: 100%; padding: 48px 16px 54px; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
 .pm-vast .pm-vast-banner-frame { position: relative; inset: auto; width: 100%; height: 100%; border: 0; background: transparent; display: block; }
+.pm-vast-sponsor { max-width: 440px; padding: 18px 22px; border-radius: 10px; background: rgba(16, 16, 16, .88); border: 1px solid rgba(229, 9, 20, .4); text-align: center; }
+.pm-vast-sponsor b { display: block; font-size: 16px; margin-bottom: 6px; }
+.pm-vast-sponsor span { display: block; font-size: 13px; color: #ccc; line-height: 1.45; }
 .pm-vast-hint { font-size: 12px; color: #bbb; text-shadow: 0 1px 4px rgba(0, 0, 0, .85); }
 @media (max-width: 600px) {
   .pm-vast-notice { padding: 14px 16px; }
