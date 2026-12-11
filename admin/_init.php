@@ -22,6 +22,7 @@ function admin_header(string $title, string $active = ''): void
         ['pedidos', 'pedidos.php', 'Pedidos', 'plus', $pendingReq],
         ['anuncios', 'anuncios.php', 'Anúncios e códigos', 'grid'],
         ['avisos', 'avisos.php', 'Avisos (banners)', 'flag'],
+        ['aplicativo', 'aplicativo.php', 'App Android', 'download'],
         ['temas', 'temas.php', 'Temas', 'snow'],
         ['telegram', 'telegram.php', 'Telegram', 'send'],
         ['notificacoes', 'notificacoes.php', 'Notificações', 'bell'],

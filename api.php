@@ -63,6 +63,28 @@ switch ($action) {
         echo 'window.__pmDomainPing&&window.__pmDomainPing(' . json_encode(domain_token()) . ',' . json_encode(domain_request_https()) . ');';
         exit;
 
+    case 'app_update':
+        // Endpoint público consultado pelo aplicativo Android ao abrir
+        header('Cache-Control: no-store');
+        header('Access-Control-Allow-Origin: *');
+        $on = setting('app_update_on', '0') === '1';
+        $apkUrl = clean_url((string)setting('app_apk_url'));
+        $vCode = max(1, (int)setting('app_version_code', '1'));
+        $vName = trim((string)setting('app_version_name', '1.0.0')) ?: '1.0.0';
+        $notes = trim((string)setting('app_release_notes'));
+        $force = setting('app_force_update', '0') === '1';
+        $site = rtrim(site_url(), '/') . '/';
+        json_out([
+            'ok' => true,
+            'enabled' => $on && $apkUrl !== '',
+            'versionCode' => $vCode,
+            'versionName' => $vName,
+            'apkUrl' => $apkUrl,
+            'notes' => $notes,
+            'mandatory' => $force,
+            'siteUrl' => $site,
+        ]);
+
     case 'vjs_src':
         // Busca na sua API o link do vídeo (.mp4/.m3u8) do player próprio
         if (setting('require_login') === '1' && !current_user()) json_out(['error' => 'Entre na sua conta para assistir.'], 401);
