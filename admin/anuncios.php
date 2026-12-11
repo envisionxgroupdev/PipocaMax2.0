@@ -21,7 +21,6 @@ if (is_post()) {
     set_setting('vast_on', isset($_POST['vast_on']) ? '1' : '0');
     set_setting('vast_url', $vastUrl);
     set_setting('vast_banner', (string)($_POST['vast_banner'] ?? ''));
-    set_setting('vast_skip_url', clean_url(in_str('vast_skip_url')));
     $vastSkip = in_int('vast_skip', 5);
     if ($vastSkip < -1) $vastSkip = -1;
     if ($vastSkip > 120) $vastSkip = 120;
@@ -103,10 +102,7 @@ admin_header('Anúncios e códigos', 'anuncios');
     $vastModeVal = setting('vast_mode', 'vast');
     $vastUrlVal = (string)setting('vast_url');
     $vastBannerVal = (string)setting('vast_banner');
-    $vastSkipUrlVal = (string)setting('vast_skip_url');
-    $vastHasSource = ($vastModeVal === 'banner')
-        ? (trim($vastBannerVal) !== '' || trim($vastSkipUrlVal) !== '')
-        : (trim($vastUrlVal) !== '' || trim($vastBannerVal) !== '' || trim($vastSkipUrlVal) !== '');
+    $vastHasSource = ($vastModeVal === 'banner') ? (trim($vastBannerVal) !== '') : (trim($vastUrlVal) !== '' || trim($vastBannerVal) !== '');
     $vastSkipVal = (string)setting('vast_skip', '5');
     $vastNoticeSecVal = (int)setting('vast_notice_sec', '2');
     $vastNoticeTextVal = (string)setting('vast_notice_text', 'Para manter o site gratuito, você verá um breve anúncio antes do vídeo.');
@@ -139,12 +135,8 @@ admin_header('Anúncios e códigos', 'anuncios');
       <label class="field span-3"><span>Link da tag VAST (XML)</span>
         <input type="url" name="vast_url" value="<?= e($vastUrlVal) ?>" placeholder="https://smugtone.com/...">
       </label>
-      <label class="field span-3"><span>Código do banner antes do player (opcional no modo VAST, recomendado no modo Banner)</span>
+      <label class="field span-3"><span>Código do banner antes do player (opcional no modo VAST, obrigatório no modo Banner)</span>
         <textarea name="vast_banner" rows="4" spellcheck="false" placeholder="Cole aqui o código HTML, <iframe>, <img> ou <script> do banner…"><?= e($vastBannerVal) ?></textarea>
-      </label>
-      <label class="field span-3"><span>Direct Link ao clicar em "Pular anúncio" (opcional)</span>
-        <input type="url" name="vast_skip_url" value="<?= e($vastSkipUrlVal) ?>" placeholder="https://...">
-        <small class="muted">Cole aqui o Direct Link / Smartlink da sua plataforma (URL). Ao clicar em <b>Pular anúncio ›</b>, abre 1 nova aba do patrocinador e libera o player. Para scripts <code>&lt;script&gt;</code> de pop-under, use <b>Códigos do site</b> no topo.</small>
       </label>
       <label class="field span-2"><span>Mensagem de aviso antes do anúncio</span>
         <input type="text" name="vast_notice_text" maxlength="220" value="<?= e($vastNoticeTextVal) ?>" placeholder="Para manter o site gratuito, você verá um breve anúncio antes do vídeo.">
