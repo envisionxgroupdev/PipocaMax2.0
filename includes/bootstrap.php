@@ -124,7 +124,6 @@ require_once __DIR__ . '/continue.php';
 require_once __DIR__ . '/requests.php';
 require_once __DIR__ . '/themes.php';
 require_once __DIR__ . '/community.php';
-require_once __DIR__ . '/linkcheck.php';
 
 try {
     db();
@@ -363,14 +362,6 @@ if ((int)setting('db_version', '1') < 18) {
     set_setting('db_version', '18');
 }
 if ((int)setting('db_version', '1') < 19) {
-    // Verificador de links e players quebrados
-    foreach (['players', 'channels'] as $tbl) {
-        try { q("ALTER TABLE {$tbl} ADD COLUMN check_status VARCHAR(10) NULL"); } catch (Throwable $e) {}
-        try { q("ALTER TABLE {$tbl} ADD COLUMN check_code SMALLINT NULL"); } catch (Throwable $e) {}
-        try { q("ALTER TABLE {$tbl} ADD COLUMN check_msg VARCHAR(160) NULL"); } catch (Throwable $e) {}
-        try { q("ALTER TABLE {$tbl} ADD COLUMN checked_at DATETIME NULL"); } catch (Throwable $e) {}
-        try { q("CREATE INDEX idx_{$tbl}_check ON {$tbl} (check_status, checked_at)"); } catch (Throwable $e) {}
-    }
     set_setting('db_version', '19');
 }
 refresh_current_user();

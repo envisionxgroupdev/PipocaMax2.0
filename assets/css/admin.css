@@ -748,10 +748,6 @@ body.ann-has-bottom { padding-bottom: var(--ann-b, 0px); }
   .theme-modes { grid-template-columns: 1fr; }
 }
 
-/* Verificador de links */
-.lc-queue { max-width: none; margin-top: 14px; }
-.lc-slot { display: inline-flex; align-items: center; }
-
 /* Domínio avançado */
 .dom-cards-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .dom-cards-4 > div { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }

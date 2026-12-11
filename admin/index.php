@@ -25,7 +25,6 @@ $channels = (int)q_val("SELECT COUNT(*) FROM channels WHERE status = 'active'");
 $users = (int)q_val('SELECT COUNT(*) FROM users');
 $newUsers = (int)q_val('SELECT COUNT(*) FROM users WHERE created_at >= (NOW() - INTERVAL 7 DAY)');
 $reports = (int)q_val("SELECT COUNT(*) FROM reports WHERE status = 'open'");
-$brokenLinks = linkcheck_broken_count();
 $recent = q_all('SELECT id, type, title, poster, year, status, created_at FROM contents ORDER BY created_at DESC LIMIT 8');
 $top = q_all('SELECT id, type, title, poster, views FROM contents ORDER BY views DESC LIMIT 8');
 $lastUsers = q_all('SELECT id, name, email, role, created_at, avatar_color FROM users ORDER BY created_at DESC LIMIT 6');
@@ -61,7 +60,6 @@ admin_header('Dashboard', 'dashboard');
       <div class="status-item"><div><b>API do TMDB</b><small><?= tmdb_configured() ? 'Configurada' : 'Não configurada' ?></small></div><span class="pill <?= tmdb_configured() ? 'pill-ok' : 'pill-warn' ?>"><?= tmdb_configured() ? 'OK' : 'Pendente' ?></span></div>
       <div class="status-item"><div><b>Filmes sem player</b><small>Títulos que ainda não têm onde assistir</small></div><a class="pill <?= $movieNoPlayer ? 'pill-warn' : 'pill-ok' ?>" href="<?= e(url('admin/conteudos.php?tipo=movie&sem_player=1')) ?>"><?= $movieNoPlayer ?></a></div>
       <div class="status-item"><div><b>Episódios sem player</b><small>Episódios sem nenhum player disponível</small></div><span class="pill <?= $epNoPlayer ? 'pill-warn' : 'pill-ok' ?>"><?= $epNoPlayer ?></span></div>
-      <div class="status-item"><div><b>Links quebrados</b><small>Players ou canais offline no último teste</small></div><a class="pill <?= $brokenLinks ? 'pill-red' : 'pill-ok' ?>" href="<?= e(url('admin/verificador.php')) ?>"><?= $brokenLinks ?></a></div>
       <div class="status-item"><div><b>Rascunhos</b><small>Conteúdos ocultos do site</small></div><a class="pill" href="<?= e(url('admin/conteudos.php?status=draft')) ?>"><?= (int)$stats['drafts'] ?></a></div>
     </div>
     <div class="quick">
