@@ -51,7 +51,8 @@ if ($isMovie) {
     $players = $canWatch ? players_in_order('movie', vjs_api_player($c), api_players_movie($c), q_all('SELECT * FROM players WHERE content_id = ? ORDER BY sort, id', [$id])) : [];
 } else {
     $seasons = q_all('SELECT * FROM seasons WHERE content_id = ? ORDER BY season_number', [$id]);
-    $apiEpisodes = (api_has_episode_players() || setting('vjs_api_on', '1') === '1' || setting('xtream_on', '0') === '1') && ($c['tmdb_id'] || $c['imdb_id']);
+    $xtreamSeriesMapped = setting('xtream_on', '0') === '1' && function_exists('xtream_mapping') && !empty(xtream_mapping()['s:' . $id]);
+    $apiEpisodes = ((api_has_episode_players() || setting('vjs_api_on', '1') === '1') && ($c['tmdb_id'] || $c['imdb_id'])) || $xtreamSeriesMapped;
     $eps = q_all(
         'SELECT e.id, e.season_id, e.episode_number, e.name, e.overview, e.still, e.runtime, e.air_date,
                 (SELECT COUNT(*) FROM players p WHERE p.episode_id = e.id) AS nplayers

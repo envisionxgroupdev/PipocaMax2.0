@@ -38,7 +38,17 @@ if (is_post()) {
             } elseif ($xtreamAction === 'sync') {
                 xtream_test_connection();
                 $stats = xtream_sync_catalog();
-                flash('success', 'Sincronizado: ' . $stats['movies'] . ' filmes, ' . $stats['series'] . ' séries e ' . $stats['episodes'] . ' episódios.');
+                $pm = number_format((int)($stats['provider_movies'] ?? 0), 0, ',', '.');
+                $ps = number_format((int)($stats['provider_series'] ?? 0), 0, ',', '.');
+                if ((int)$stats['total'] > 0) {
+                    $srcLabel = ($stats['mode'] ?? '') === 'redemuvi_tmdb' ? 'TMDB API' : 'Xtream';
+                    $noteOn = setting('xtream_on', '0') !== '1' ? ' Ative o interruptor acima e salve para exibir no site.' : '';
+                    flash('success', "Sincronizado ({$srcLabel}): {$stats['movies']} filmes, {$stats['series']} séries ({$stats['episodes']} episódios sob demanda). Servidor: {$pm} filmes e {$ps} séries.{$noteOn}");
+                } elseif ((int)($stats['local_contents'] ?? 0) === 0) {
+                    flash('error', "Conectado! O servidor listou {$pm} filmes e {$ps} séries, mas seu site ainda não tem títulos publicados para vincular. Importe filmes/séries no painel primeiro.");
+                } else {
+                    flash('error', "Conectado! O servidor listou {$pm} filmes e {$ps} séries, mas nenhum coincidiu com os {$stats['local_contents']} títulos publicados (verifique se possuem TMDB ID).");
+                }
             } else {
                 throw new RuntimeException('Ação inválida.');
             }
@@ -140,7 +150,7 @@ admin_header('Player próprio', 'videojs');
     </div>
 
     <label class="field"><span>Servidor Xtream (URL base)</span>
-      <input name="xtream_server" value="<?= e(xtream_server()) ?>" placeholder="https://servidor.com:8080" autocomplete="url">
+      <input name="xtream_server" value="<?= e(xtream_server()) ?>" placeholder="https://api.redemuvi.lat" autocomplete="url">
     </label>
     <div class="cols">
       <label class="field"><span>Usuário</span><input name="xtream_username" value="<?= e(setting('xtream_username')) ?>" autocomplete="off"></label>
@@ -152,7 +162,8 @@ admin_header('Player próprio', 'videojs');
       <button class="btn" type="submit" name="xtream_action" value="test">Testar conexão</button>
       <button class="btn" type="submit" name="xtream_action" value="sync"><?= icon('download') ?> Sincronizar catálogo</button>
     </div>
-    <p class="muted small">Última sincronização: <b><?= e(setting('xtream_last_sync') ?: 'Nunca') ?></b> • Vinculados: <b><?= $xtreamCount ?></b></p>
+    <?php $syncMeta = xtream_sync_meta(); ?>
+    <p class="muted small">Última sincronização: <b><?= e(setting('xtream_last_sync') ?: 'Nunca') ?></b> • Vinculados: <b><?= $xtreamCount ?></b><?php if ($syncMeta): ?> (<?= (int)($syncMeta['movies'] ?? 0) ?> filmes, <?= (int)($syncMeta['series'] ?? 0) ?> séries)<?php endif; ?></p>
   </div>
 
   <div data-vjs-pane="player" class="stack" <?= $aba !== 'player' ? 'hidden' : '' ?>>
