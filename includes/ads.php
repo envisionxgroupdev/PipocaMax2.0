@@ -55,15 +55,21 @@ function custom_code(string $where): string
 function vast_config(): ?array
 {
     if (setting('vast_on') !== '1' || !ads_visible()) return null;
+    $mode = setting('vast_mode', 'vast');
+    if (!in_array($mode, ['vast', 'banner', 'alternate'], true)) $mode = 'vast';
     $url = clean_url((string)setting('vast_url'));
-    if ($url === '') return null;
+    $banner = trim((string)setting('vast_banner'));
+    if ($url === '' && $banner === '') return null;
+    if ($mode === 'banner' && $banner === '') return null;
     $skipRaw = setting('vast_skip', '5');
     $skip = $skipRaw === '' ? 5 : (int)$skipRaw;
     $noticeSec = max(0, min(10, (int)setting('vast_notice_sec', '2')));
     $freq = setting('vast_freq', 'once_content');
     if (!in_array($freq, ['always', 'once_content', '3m', '5m', '10m', '30m'], true)) $freq = 'once_content';
     return [
+        'mode' => $mode,
         'url' => $url,
+        'banner' => $banner,
         'skip' => $skip,
         'noticeSec' => $noticeSec,
         'noticeText' => trim((string)setting('vast_notice_text')) ?: 'Para manter o site gratuito, você verá um breve anúncio antes do vídeo.',

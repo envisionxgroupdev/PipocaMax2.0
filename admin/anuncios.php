@@ -15,9 +15,12 @@ if (is_post()) {
     }
     set_setting('ads_hide_admin', isset($_POST['ads_hide_admin']) ? '1' : '0');
     set_setting('code_skip_admin', isset($_POST['code_skip_admin']) ? '1' : '0');
+    $vastMode = in_str('vast_mode');
+    set_setting('vast_mode', in_array($vastMode, ['vast', 'banner', 'alternate'], true) ? $vastMode : 'vast');
     $vastUrl = clean_url(in_str('vast_url'));
     set_setting('vast_on', isset($_POST['vast_on']) ? '1' : '0');
     set_setting('vast_url', $vastUrl);
+    set_setting('vast_banner', (string)($_POST['vast_banner'] ?? ''));
     $vastSkip = in_int('vast_skip', 5);
     if ($vastSkip < -1) $vastSkip = -1;
     if ($vastSkip > 120) $vastSkip = 120;
@@ -96,7 +99,10 @@ admin_header('Anúncios e códigos', 'anuncios');
 
   <?php
     $vastOn = setting('vast_on') === '1';
+    $vastModeVal = setting('vast_mode', 'vast');
     $vastUrlVal = (string)setting('vast_url');
+    $vastBannerVal = (string)setting('vast_banner');
+    $vastHasSource = ($vastModeVal === 'banner') ? (trim($vastBannerVal) !== '') : (trim($vastUrlVal) !== '' || trim($vastBannerVal) !== '');
     $vastSkipVal = (string)setting('vast_skip', '5');
     $vastNoticeSecVal = (int)setting('vast_notice_sec', '2');
     $vastNoticeTextVal = (string)setting('vast_notice_text', 'Para manter o site gratuito, você verá um breve anúncio antes do vídeo.');
@@ -105,22 +111,32 @@ admin_header('Anúncios e códigos', 'anuncios');
   ?>
   <section class="panel">
     <div class="panel-head">
-      <h2><?= icon('film') ?> Anúncio em vídeo antes do player (VAST)</h2>
-      <span class="pill <?= ($vastOn && trim($vastUrlVal) !== '') ? 'pill-ok' : '' ?>"><?= ($vastOn && trim($vastUrlVal) !== '') ? 'Ativo' : 'Desativado' ?></span>
+      <h2><?= icon('film') ?> Anúncio antes do player (VAST e Banner)</h2>
+      <span class="pill <?= ($vastOn && $vastHasSource) ? 'pill-ok' : '' ?>"><?= ($vastOn && $vastHasSource) ? 'Ativo' : 'Desativado' ?></span>
     </div>
-    <p class="muted small">Exibe um aviso rápido com as cores do site e reproduz o anúncio em vídeo da sua tag VAST (ex.: HilltopAds / Smugtone) antes de abrir o filme ou episódio.</p>
+    <p class="muted small">Exibe um aviso rápido com as cores do site e mostra um anúncio em vídeo (VAST) ou um banner (HTML, script, iframe ou imagem) com contagem regressiva para pular antes de abrir o filme ou episódio.</p>
     <label class="toggle-row">
-      <div><b>Ativar pré-roll VAST antes do player</b><small>Se a tag VAST não retornar vídeo ou falhar, o player do filme/série abre normalmente sem travar o visitante.</small></div>
+      <div><b>Ativar anúncio antes do player (VAST / Banner)</b><small>Se a tag VAST não retornar vídeo ou falhar, usa automaticamente o banner alternativo (se preenchido) ou abre o player normalmente.</small></div>
       <input type="checkbox" name="vast_on" value="1" <?= $vastOn ? 'checked' : '' ?>><span class="switch-ui"></span>
     </label>
-    <?php if ($vastOn && trim($vastUrlVal) === ''): ?>
+    <?php if ($vastOn && !$vastHasSource): ?>
       <p class="muted small" style="background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.35);color:#ffd584;padding:10px 12px;border-radius:8px;margin-bottom:12px">
-        O pré-roll VAST está ligado, mas nenhuma URL VAST foi salva ainda.
+        O pré-roll está ligado, mas nenhuma URL VAST ou código de banner foi salvo para o modo selecionado.
       </p>
     <?php endif; ?>
     <div class="form-grid">
+      <label class="field span-3"><span>Tipo de anúncio antes do player</span>
+        <select name="vast_mode">
+          <option value="vast" <?= $vastModeVal === 'vast' ? 'selected' : '' ?>>Vídeo VAST (usa o banner abaixo se não carregar vídeo)</option>
+          <option value="banner" <?= $vastModeVal === 'banner' ? 'selected' : '' ?>>Somente Banner (HTML / Script / Imagem) com botão de pular</option>
+          <option value="alternate" <?= $vastModeVal === 'alternate' ? 'selected' : '' ?>>Alternar automaticamente entre Vídeo VAST e Banner</option>
+        </select>
+      </label>
       <label class="field span-3"><span>Link da tag VAST (XML)</span>
         <input type="url" name="vast_url" value="<?= e($vastUrlVal) ?>" placeholder="https://smugtone.com/...">
+      </label>
+      <label class="field span-3"><span>Código do banner antes do player (opcional no modo VAST, obrigatório no modo Banner)</span>
+        <textarea name="vast_banner" rows="4" spellcheck="false" placeholder="Cole aqui o código HTML, <iframe>, <img> ou <script> do banner…"><?= e($vastBannerVal) ?></textarea>
       </label>
       <label class="field span-2"><span>Mensagem de aviso antes do anúncio</span>
         <input type="text" name="vast_notice_text" maxlength="220" value="<?= e($vastNoticeTextVal) ?>" placeholder="Para manter o site gratuito, você verá um breve anúncio antes do vídeo.">

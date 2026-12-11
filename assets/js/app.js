@@ -260,7 +260,8 @@
   }
   function vastCanRun(box, p) {
     var cfg = PM.vast;
-    if (!cfg || !cfg.url || !p || p.maint === 1 || !/^https?:\/\//i.test(p.url || '')) return false;
+    if (!cfg || (!cfg.url && !cfg.banner) || !p || p.maint === 1 || !/^https?:\/\//i.test(p.url || '')) return false;
+    if (cfg.mode === 'banner' && !cfg.banner) return false;
     if (box && box.hasAttribute('data-channel') && !cfg.tv) return false;
     if (PM.vastPreview) return true;
     var f = cfg.freq || 'once_content';
@@ -408,10 +409,10 @@
   }
   function runVastThen(box, tok, startReal) {
     var cfg = PM.vast;
-    var aborted = false, vid = null, nTimer = null, stallTimer = null;
+    var aborted = false, vid = null, nTimer = null, stallTimer = null, bTimer = null;
     var cleanup = function () {
       aborted = true;
-      clearInterval(nTimer); clearTimeout(stallTimer);
+      clearInterval(nTimer); clearTimeout(stallTimer); clearInterval(bTimer);
       if (vid) {
         try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (e) {}
         vid = null;
@@ -425,15 +426,24 @@
       startReal();
     };
 
+    var preferBanner = cfg.mode === 'banner' || !cfg.url;
+    if (cfg.mode === 'alternate' && cfg.url && cfg.banner) {
+      var altFlag = 0;
+      try { altFlag = +(sessionStorage.getItem('pm_vast_alt') || 0); sessionStorage.setItem('pm_vast_alt', altFlag ? '0' : '1'); } catch (e) {}
+      preferBanner = altFlag === 1;
+    }
+
     var wrap = document.createElement('div');
     wrap.className = 'pm-vast';
     if (cfg.color && /^#[0-9a-f]{3,8}$/i.test(cfg.color)) wrap.style.setProperty('--vast-red', cfg.color);
-    if (box.dataset.poster) {
+    var appendBg = function () {
+      if (!box.dataset.poster) return;
       var bg = document.createElement('div');
       bg.className = 'pm-vast-bg';
       bg.style.backgroundImage = "url('" + box.dataset.poster.replace(/'/g, '%27') + "')";
       wrap.appendChild(bg);
-    }
+    };
+    appendBg();
     var nSec = Math.max(0, +cfg.noticeSec || 0);
     if (nSec > 0) {
       var card = document.createElement('div');
@@ -456,12 +466,92 @@
       box.innerHTML = '<div class="player-msg"><div class="spinner"></div></div>';
     }
 
+    var showBannerAd = function () {
+      if (aborted || box._playToken !== tok || !cfg.banner) { finish(); return; }
+      vastMarkSeen(box);
+      wrap.innerHTML = '';
+      appendBg();
+      var waitSec = cfg.skip > 0 ? cfg.skip : 5;
+      var stage = document.createElement('div');
+      stage.className = 'pm-vast-banner-box';
+      var fr = document.createElement('iframe');
+      fr.className = 'pm-vast-banner-frame';
+      fr.setAttribute('scrolling', 'no');
+      fr.setAttribute('title', 'Anúncio');
+      fr.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>'
+        + 'html,body{margin:0;padding:0;width:100%;height:100%;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#fff;font-family:system-ui,sans-serif;text-align:center}'
+        + 'img{max-width:100%;max-height:100%;height:auto;display:block}iframe{max-width:100%;border:0}a{display:inline-flex;align-items:center;justify-content:center;max-width:100%;max-height:100%}'
+        + '</style></head><body>' + cfg.banner + '</body></html>';
+      stage.appendChild(fr);
+      wrap.appendChild(stage);
+
+      var top = document.createElement('div');
+      top.className = 'pm-vast-top';
+      top.innerHTML = '<div class="pm-vast-info"><span class="pm-vast-pill">Anúncio</span><span class="pm-vast-timer" data-vt>O vídeo libera em ' + waitSec + 's</span></div>';
+      wrap.appendChild(top);
+
+      var bot = document.createElement('div');
+      bot.className = 'pm-vast-bottom';
+      bot.innerHTML = '<span class="pm-vast-hint">Conteúdo gratuito mantido por anúncios</span>'
+        + '<button type="button" class="pm-vast-btn pm-vast-skip" data-vskip disabled>Pular em ' + waitSec + 's</button>';
+      wrap.appendChild(bot);
+
+      var prog = document.createElement('div');
+      prog.className = 'pm-vast-prog';
+      prog.innerHTML = '<i></i>';
+      wrap.appendChild(prog);
+      if (!wrap.parentNode) { box.innerHTML = ''; box.appendChild(wrap); }
+
+      var barFill = $('i', prog), timerEl = $('[data-vt]', top), skipBtn = $('[data-vskip]', bot);
+      skipBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (!skipBtn.disabled) finish();
+      });
+
+      var startTs = Date.now(), totalMs = waitSec * 1000;
+      var tick = function () {
+        if (aborted || box._playToken !== tok) { clearInterval(bTimer); return; }
+        var elapsed = Date.now() - startTs;
+        var pct = Math.min(100, (elapsed / totalMs) * 100);
+        barFill.style.width = pct + '%';
+        var rem = Math.max(0, Math.ceil((totalMs - elapsed) / 1000));
+        if (rem <= 0) {
+          clearInterval(bTimer);
+          timerEl.textContent = 'Pronto para assistir';
+          skipBtn.disabled = false;
+          skipBtn.classList.add('ready');
+          skipBtn.textContent = 'Pular anúncio ›';
+        } else {
+          timerEl.textContent = 'O vídeo libera em ' + rem + 's';
+          skipBtn.textContent = 'Pular em ' + rem + 's';
+        }
+      };
+      bTimer = setInterval(tick, 200);
+      tick();
+    };
+
     var waitNotice = new Promise(function (res) { setTimeout(res, nSec * 1000); });
-    Promise.all([vastLoad(cfg.url, 0), waitNotice]).then(function (all) {
+    var adFetch = preferBanner ? Promise.resolve(null) : (cfg.url ? vastLoad(cfg.url, 0) : Promise.resolve(null));
+    Promise.all([adFetch, waitNotice]).then(function (all) {
       if (aborted || box._playToken !== tok) return;
       var ad = all[0];
-      if (!ad || !ad.media) { finish(); return; }
+      if (!ad || !ad.media) {
+        if (cfg.banner) { showBannerAd(); return; }
+        if (preferBanner && cfg.url) {
+          vastLoad(cfg.url, 0).then(function (ad2) {
+            if (aborted || box._playToken !== tok) return;
+            if (!ad2 || !ad2.media) { finish(); return; }
+            startVideoVast(ad2);
+          });
+          return;
+        }
+        finish();
+        return;
+      }
+      startVideoVast(ad);
+    });
 
+    function startVideoVast(ad) {
       vastMarkSeen(box);
       wrap.innerHTML = '';
       vid = document.createElement('video');
@@ -594,7 +684,7 @@
         }
       };
       tryPlay();
-    });
+    }
   }
 
   function playIn(box, p) {
