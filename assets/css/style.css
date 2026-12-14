@@ -728,3 +728,54 @@ body.ann-has-bottom { padding-bottom: var(--ann-b, 0px); }
   .pm-vast-banner-box { padding: 40px 10px 44px; }
   .pm-vast-hint { display: none; }
 }
+
+/* ---------- Avisos em slide abaixo dos players ---------- */
+.pm-notice-slider {
+  position: relative;
+  margin-top: 14px;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .38);
+  user-select: none;
+}
+.pm-notice-viewport { overflow: hidden; width: 100%; }
+.pm-notice-track { display: flex; transition: transform .42s cubic-bezier(.22, 1, .36, 1); will-change: transform; }
+.pm-notice-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 98px;
+  padding: 15px 22px 32px;
+  text-align: center;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.pm-notice-slide.is-blue { background: #1447e6; }
+.pm-notice-slide.is-orange { background: #d97706; }
+.pm-notice-slide.is-green { background: #16a34a; }
+.pm-notice-slide strong { font-size: 14.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: #fff; line-height: 1.25; }
+.pm-notice-slide p { margin: 0; font-size: 13.5px; line-height: 1.45; color: rgba(255, 255, 255, .96); max-width: 560px; }
+.pm-notice-slide b { font-weight: 800; color: #fff; }
+.pm-notice-slide a { color: #fff; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; }
+.pm-notice-slide a:hover { opacity: .88; }
+.pm-notice-dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 6px; z-index: 2; }
+.pm-notice-dots button {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  border: 0;
+  padding: 0;
+  background: rgba(255, 255, 255, .42);
+  cursor: pointer;
+  transition: width .28s ease, background-color .28s ease;
+}
+.pm-notice-dots button.is-active { width: 22px; background: #fff; }
+@media (max-width: 600px) {
+  .pm-notice-slide { min-height: 92px; padding: 14px 16px 30px; }
+  .pm-notice-slide strong { font-size: 13.5px; }
+  .pm-notice-slide p { font-size: 12.5px; }
+}

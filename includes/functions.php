@@ -741,3 +741,31 @@ function render_channel_card(array $ch): string
         . '<span class="live-dot">AO VIVO</span></div><h3>' . e($ch['name']) . '</h3>'
         . ($ch['category'] ? '<p>' . e($ch['category']) . '</p>' : '') . '</a>';
 }
+
+/** Banner em formato de slide exibido abaixo dos players com avisos úteis ao visitante. */
+function player_notice_slider(): string
+{
+    return '<div class="pm-notice-slider" data-notice-slider role="region" aria-label="Avisos importantes">'
+        . '<div class="pm-notice-viewport">'
+        . '<div class="pm-notice-track" data-notice-track>'
+        . '<div class="pm-notice-slide is-blue">'
+        . '<strong>SOBRE PROPAGANDAS +18</strong>'
+        . '<p>Não temos controle, são de <b>empresas externas</b>. Feche a propaganda e volte para o <b>site oficial</b>.</p>'
+        . '</div>'
+        . '<div class="pm-notice-slide is-orange">'
+        . '<strong>CLOUDFLARE WARP</strong>'
+        . '<p><b>PARE DE VACILAR!</b> Sua internet pode bloquear seu acesso aqui. Instale agora: <a href="https://one.one.one.one/" target="_blank" rel="noopener noreferrer">clique aqui</a></p>'
+        . '</div>'
+        . '<div class="pm-notice-slide is-green">'
+        . '<strong>APOIE O PROJETO</strong>'
+        . '<p>Nunca pediremos doações. Nos ajude divulgando com seus amigos!</p>'
+        . '</div>'
+        . '</div>'
+        . '</div>'
+        . '<div class="pm-notice-dots" role="tablist" aria-label="Alternar aviso">'
+        . '<button type="button" class="is-active" data-notice-dot="0" aria-label="Aviso 1: Sobre propagandas +18" aria-selected="true"></button>'
+        . '<button type="button" data-notice-dot="1" aria-label="Aviso 2: Cloudflare WARP" aria-selected="false"></button>'
+        . '<button type="button" data-notice-dot="2" aria-label="Aviso 3: Apoie o projeto" aria-selected="false"></button>'
+        . '</div>'
+        . '</div>';
+}

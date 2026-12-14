@@ -1322,4 +1322,40 @@
       if (t) { ev.preventDefault(); t.scrollIntoView({ behavior: 'smooth' }); }
     });
   });
+
+  // Slider de avisos abaixo dos players
+  $$('[data-notice-slider]').forEach(function (wrap) {
+    var track = $('[data-notice-track]', wrap);
+    var dots = $$('[data-notice-dot]', wrap);
+    if (!track || !dots.length) return;
+    var idx = 0, total = dots.length, timer = null, startX = 0;
+    var go = function (n) {
+      idx = (n % total + total) % total;
+      track.style.transform = 'translateX(-' + (idx * 100) + '%)';
+      dots.forEach(function (d, i) {
+        var on = i === idx;
+        d.classList.toggle('is-active', on);
+        d.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    };
+    var stop = function () { if (timer) { clearInterval(timer); timer = null; } };
+    var start = function () { stop(); timer = setInterval(function () { go(idx + 1); }, 5000); };
+    dots.forEach(function (d) {
+      d.addEventListener('click', function () {
+        go(+d.dataset.noticeDot || 0);
+        start();
+      });
+    });
+    wrap.addEventListener('mouseenter', stop);
+    wrap.addEventListener('mouseleave', start);
+    wrap.addEventListener('focusin', stop);
+    wrap.addEventListener('focusout', start);
+    wrap.addEventListener('touchstart', function (e) { startX = e.touches[0].clientX; stop(); }, { passive: true });
+    wrap.addEventListener('touchend', function (e) {
+      var dx = e.changedTouches[0].clientX - startX;
+      if (Math.abs(dx) > 40) go(dx < 0 ? idx + 1 : idx - 1);
+      start();
+    }, { passive: true });
+    start();
+  });
 })();
