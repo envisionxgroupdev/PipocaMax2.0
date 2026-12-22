@@ -154,6 +154,35 @@ switch ($action) {
             json_out(['error' => $e instanceof RuntimeException ? $e->getMessage() : 'Não deu certo agora. Tente de novo.'], 422);
         }
 
+    case 'comments_list':
+        if (!comments_enabled()) json_out(['total' => 0, 'has_more' => false, 'items' => []]);
+        json_out(comments_fetch(in_int('c'), current_user(), in_str('sort', 'recent'), in_int('offset', 0), 10));
+
+    case 'comment_add':
+    case 'comment_like':
+    case 'comment_delete':
+    case 'comment_report':
+        if (!is_post()) json_out(['error' => 'Método inválido'], 405);
+        csrf_check(true);
+        $u = current_user();
+        if (!$u) json_out(['error' => 'Entre na sua conta para participar dos comentários.', 'login' => true], 401);
+        try {
+            if ($action === 'comment_add') {
+                $item = comment_add($u, in_int('c'), in_str('body'), in_int('parent_id') ?: null, in_int('episode_id') ?: null, in_int('spoiler') === 1);
+                json_out(['ok' => true, 'item' => $item]);
+            } elseif ($action === 'comment_like') {
+                json_out(['ok' => true] + comment_toggle_like((int)$u['id'], in_int('id')));
+            } elseif ($action === 'comment_delete') {
+                comment_delete($u, in_int('id'));
+                json_out(['ok' => true]);
+            } else {
+                comment_report((int)$u['id'], in_int('id'), in_str('reason'));
+                json_out(['ok' => true]);
+            }
+        } catch (Throwable $e) {
+            json_out(['error' => $e instanceof RuntimeException ? $e->getMessage() : 'Não deu certo agora. Tente de novo.'], 422);
+        }
+
     case 'favorite':
         if (!is_post()) json_out(['error' => 'Método inválido'], 405);
         csrf_check(true);

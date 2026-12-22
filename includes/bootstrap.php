@@ -124,6 +124,7 @@ require_once __DIR__ . '/continue.php';
 require_once __DIR__ . '/requests.php';
 require_once __DIR__ . '/themes.php';
 require_once __DIR__ . '/community.php';
+require_once __DIR__ . '/comments.php';
 
 try {
     db();
@@ -363,5 +364,46 @@ if ((int)setting('db_version', '1') < 18) {
 }
 if ((int)setting('db_version', '1') < 19) {
     set_setting('db_version', '19');
+}
+if ((int)setting('db_version', '1') < 20) {
+    // Sistema nativo de comentários em filmes, séries e animes
+    q("CREATE TABLE IF NOT EXISTS comments (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        content_id INT UNSIGNED NOT NULL,
+        episode_id INT UNSIGNED NULL,
+        episode_label VARCHAR(24) NULL,
+        parent_id INT UNSIGNED NULL,
+        user_id INT UNSIGNED NOT NULL,
+        body TEXT NOT NULL,
+        is_spoiler TINYINT(1) NOT NULL DEFAULT 0,
+        status ENUM('visible','pending','hidden') NOT NULL DEFAULT 'visible',
+        likes_count INT UNSIGNED NOT NULL DEFAULT 0,
+        reports_count INT UNSIGNED NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NULL,
+        KEY idx_content_status (content_id, status, id),
+        KEY idx_parent (parent_id, id),
+        KEY idx_user (user_id, id),
+        CONSTRAINT fk_cmt_content FOREIGN KEY (content_id) REFERENCES contents(id) ON DELETE CASCADE,
+        CONSTRAINT fk_cmt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    q("CREATE TABLE IF NOT EXISTS comment_likes (
+        comment_id INT UNSIGNED NOT NULL,
+        user_id INT UNSIGNED NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (comment_id, user_id),
+        CONSTRAINT fk_cl_cmt FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
+        CONSTRAINT fk_cl_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    q("CREATE TABLE IF NOT EXISTS comment_reports (
+        comment_id INT UNSIGNED NOT NULL,
+        user_id INT UNSIGNED NOT NULL,
+        reason VARCHAR(120) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (comment_id, user_id),
+        CONSTRAINT fk_cr_cmt FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
+        CONSTRAINT fk_cr_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    set_setting('db_version', '20');
 }
 refresh_current_user();

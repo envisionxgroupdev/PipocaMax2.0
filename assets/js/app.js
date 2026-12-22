@@ -1030,6 +1030,9 @@
       $('[data-ep-next]', panel).disabled = idx === flat.length - 1;
       var rf = $('#report-modal input[name=episode_id]');
       if (rf) rf.value = id;
+      document.dispatchEvent(new CustomEvent('pm:episode', {
+        detail: { id: id, label: (item.season.n === 0 ? 'Especiais' : 'T' + item.season.n) + ' • E' + item.ep.n }
+      }));
       var srv = $('[data-servers]', panel), box = $('[data-player-box]', panel);
       srv.innerHTML = '';
       box.innerHTML = '<div class="player-msg"><div class="spinner"></div></div>';
@@ -1358,4 +1361,248 @@
     }, { passive: true });
     start();
   });
+
+  // Comentários em filmes, séries e animes
+  var cmtSec = $('[data-comments]');
+  if (cmtSec) {
+    var cmtCid = +cmtSec.dataset.cid || 0;
+    var cmtLogged = cmtSec.dataset.logged === '1';
+    var cmtList = $('[data-cmt-list]', cmtSec);
+    var cmtTotal = $('[data-cmt-total]', cmtSec);
+    var cmtMoreWrap = $('[data-cmt-more-wrap]', cmtSec);
+    var cmtMoreBtn = $('[data-cmt-more]', cmtSec);
+    var cmtForm = $('[data-cmt-form]', cmtSec);
+    var cmtEpTag = $('[data-cmt-ep-tag]', cmtSec);
+    var cmtSort = 'recent', cmtOffset = 0, cmtItems = [], cmtCurEp = null;
+
+    var updateEpChip = function () {
+      if (!cmtEpTag) return;
+      if (!cmtCurEp) { cmtEpTag.hidden = true; cmtEpTag.innerHTML = ''; return; }
+      cmtEpTag.hidden = false;
+      cmtEpTag.innerHTML = 'Episódio: <b>' + esc(cmtCurEp.label) + '</b> <button type="button" data-clear-ep aria-label="Desmarcar episódio">×</button>';
+    };
+    document.addEventListener('pm:episode', function (ev) {
+      cmtCurEp = ev.detail || null;
+      updateEpChip();
+    });
+    if (cmtEpTag) {
+      cmtEpTag.addEventListener('click', function (ev) {
+        if (ev.target.closest('[data-clear-ep]')) { cmtCurEp = null; updateEpChip(); }
+      });
+    }
+
+    var heartIco = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-8-5.2-8-11a5 5 0 0 1 8-4 5 5 0 0 1 8 4c0 5.8-8 11-8 11z"/></svg>';
+    var renderCommentNode = function (c, isReply) {
+      var avCls = isReply ? 'cmt-av cmt-av-sm' : 'cmt-av';
+      var badges = '';
+      if (c.author_admin) badges += '<span class="cmt-badge is-admin">Admin</span>';
+      if (c.episode_label) badges += '<span class="cmt-badge is-ep">' + esc(c.episode_label) + '</span>';
+      if (c.status === 'pending') badges += '<span class="cmt-badge is-pend">Aguardando aprovação</span>';
+
+      var bodyHtml = '<p class="cmt-body">' + esc(c.body) + '</p>';
+      if (c.is_spoiler) {
+        bodyHtml = '<div class="cmt-spoiler" data-cmt-spoiler>' +
+          '<button type="button" class="cmt-spoiler-btn" data-reveal-spoiler>⚠️ Contém spoiler • Clique para ler</button>' +
+          bodyHtml + '</div>';
+      }
+
+      var acts = '<button type="button" class="cmt-act' + (c.liked ? ' liked' : '') + '" data-cmt-like="' + c.id + '">' + heartIco + ' <span>' + (c.likes || 0) + '</span></button>';
+      if (!isReply && c.status === 'visible') {
+        acts += '<button type="button" class="cmt-act" data-cmt-reply="' + c.id + '">Responder</button>';
+      }
+      if (c.status === 'visible' && !c.can_delete) {
+        acts += '<button type="button" class="cmt-act" data-cmt-report="' + c.id + '">Denunciar</button>';
+      }
+      if (c.can_delete) {
+        acts += '<button type="button" class="cmt-act del" data-cmt-del="' + c.id + '">Excluir</button>';
+      }
+
+      var repliesHtml = '';
+      if (!isReply && c.replies && c.replies.length) {
+        repliesHtml = '<div class="cmt-replies">' + c.replies.map(function (r) { return renderCommentNode(r, true); }).join('') + '</div>';
+      }
+
+      return '<article class="' + (isReply ? 'cmt-reply-item' : 'cmt-item') + '" data-cmt-id="' + c.id + '">' +
+        '<div class="cmt-row">' +
+          '<span class="' + avCls + '" style="background:' + esc(c.author_color) + '">' + esc(c.author_initial) + '</span>' +
+          '<div class="cmt-main">' +
+            '<div class="cmt-meta"><strong>' + esc(c.author_name) + '</strong>' + badges + '<span class="cmt-time">' + esc(c.time_ago) + '</span></div>' +
+            bodyHtml +
+            '<div class="cmt-actions">' + acts + '</div>' +
+          '</div>' +
+        '</div>' + repliesHtml + '</article>';
+    };
+
+    var renderComments = function (data) {
+      if (cmtTotal) cmtTotal.textContent = String(data.total || 0);
+      if (!cmtItems.length) {
+        cmtList.innerHTML = '<div class="cmt-empty">Ainda não há comentários aqui. Seja o primeiro a opinar!</div>';
+      } else {
+        cmtList.innerHTML = cmtItems.map(function (c) { return renderCommentNode(c, false); }).join('');
+      }
+      if (cmtMoreWrap) cmtMoreWrap.hidden = !data.has_more;
+    };
+
+    var initData = {};
+    try { initData = JSON.parse(cmtSec.dataset.json || '{}'); } catch (e) {}
+    cmtItems = initData.items || [];
+    cmtOffset = cmtItems.length;
+    renderComments(initData);
+
+    $$('[data-cmt-sort]', cmtSec).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var s = btn.dataset.cmtSort;
+        if (s === cmtSort) return;
+        cmtSort = s;
+        $$('[data-cmt-sort]', cmtSec).forEach(function (b) { b.classList.toggle('active', b === btn); });
+        fetch(api('action=comments_list&c=' + cmtCid + '&sort=' + encodeURIComponent(cmtSort) + '&offset=0'), { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { cmtItems = d.items || []; cmtOffset = cmtItems.length; renderComments(d); })
+          .catch(function () { toast('Não deu para atualizar os comentários.'); });
+      });
+    });
+
+    if (cmtMoreBtn) {
+      cmtMoreBtn.addEventListener('click', function () {
+        cmtMoreBtn.disabled = true;
+        fetch(api('action=comments_list&c=' + cmtCid + '&sort=' + encodeURIComponent(cmtSort) + '&offset=' + cmtOffset), { credentials: 'same-origin' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            cmtMoreBtn.disabled = false;
+            var more = d.items || [];
+            cmtItems = cmtItems.concat(more);
+            cmtOffset += more.length;
+            renderComments(d);
+          })
+          .catch(function () { cmtMoreBtn.disabled = false; toast('Erro ao carregar mais.'); });
+      });
+    }
+
+    if (cmtForm) {
+      var ta = $('textarea', cmtForm), charEl = $('[data-cmt-char]', cmtForm);
+      if (ta && charEl) ta.addEventListener('input', function () { charEl.textContent = ta.value.length + '/1000'; });
+      cmtForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var body = ta ? ta.value.trim() : '';
+        if (body.length < 2) { toast('Escreva um comentário maior.'); return; }
+        var btn = $('button[type=submit]', cmtForm), sp = $('input[name=spoiler]', cmtForm);
+        if (btn) btn.disabled = true;
+        post('comment_add', {
+          c: cmtCid,
+          body: body,
+          spoiler: sp && sp.checked ? 1 : 0,
+          episode_id: cmtCurEp ? cmtCurEp.id : 0
+        }).then(function (j) {
+          if (btn) btn.disabled = false;
+          if (j.error) { toast(j.error); return; }
+          if (ta) ta.value = '';
+          if (charEl) charEl.textContent = '0/1000';
+          if (sp) sp.checked = false;
+          if (j.item) {
+            cmtItems.unshift(j.item);
+            cmtOffset++;
+            var curTotal = +(cmtTotal ? cmtTotal.textContent : 0) + 1;
+            renderComments({ total: curTotal, has_more: cmtMoreWrap ? !cmtMoreWrap.hidden : false, items: cmtItems });
+            toast(j.item.status === 'pending' ? 'Comentário enviado para aprovação.' : 'Comentário publicado!');
+          }
+        }).catch(function () { if (btn) btn.disabled = false; toast('Não foi possível enviar.'); });
+      });
+    }
+
+    var findComment = function (id) {
+      for (var i = 0; i < cmtItems.length; i++) {
+        if (cmtItems[i].id === id) return { list: cmtItems, idx: i, item: cmtItems[i], parent: null };
+        var reps = cmtItems[i].replies || [];
+        for (var j = 0; j < reps.length; j++) {
+          if (reps[j].id === id) return { list: reps, idx: j, item: reps[j], parent: cmtItems[i] };
+        }
+      }
+      return null;
+    };
+
+    cmtList.addEventListener('click', function (ev) {
+      var rev = ev.target.closest('[data-reveal-spoiler]');
+      if (rev) {
+        var box = rev.closest('[data-cmt-spoiler]');
+        if (box) box.classList.add('open');
+        return;
+      }
+
+      var lk = ev.target.closest('[data-cmt-like]');
+      if (lk) {
+        if (!cmtLogged) { toast('Entre na sua conta para curtir comentários.'); return; }
+        var cid = +lk.dataset.cmtLike;
+        post('comment_like', { id: cid }).then(function (j) {
+          if (j.error) { toast(j.error); return; }
+          var f = findComment(cid);
+          if (f) { f.item.liked = !!j.liked; f.item.likes = j.likes; }
+          lk.classList.toggle('liked', !!j.liked);
+          var sp = $('span', lk); if (sp) sp.textContent = String(j.likes);
+        }).catch(function () { toast('Erro ao curtir.'); });
+        return;
+      }
+
+      var rp = ev.target.closest('[data-cmt-reply]');
+      if (rp) {
+        if (!cmtLogged) { toast('Entre na sua conta para responder.'); return; }
+        var pid = +rp.dataset.cmtReply;
+        var card = rp.closest('[data-cmt-id]'), main = $('.cmt-main', card);
+        var old = $('[data-reply-form]', card);
+        if (old) { old.remove(); return; }
+        var f = document.createElement('form');
+        f.className = 'cmt-reply-box'; f.setAttribute('data-reply-form', String(pid));
+        f.innerHTML = '<textarea rows="2" maxlength="1000" placeholder="Escreva sua resposta..." required></textarea>' +
+          '<div class="cmt-form-bar"><label class="cmt-check"><input type="checkbox" name="spoiler" value="1"><span>Contém spoiler</span></label>' +
+          '<div class="cmt-form-actions"><button type="button" class="btn btn-sm btn-glass" data-reply-cancel>Cancelar</button><button type="submit" class="btn btn-red btn-sm">Responder</button></div></div>';
+        main.appendChild(f);
+        $('textarea', f).focus();
+        $('[data-reply-cancel]', f).addEventListener('click', function () { f.remove(); });
+        f.addEventListener('submit', function (e2) {
+          e2.preventDefault();
+          var rta = $('textarea', f), rsp = $('input[name=spoiler]', f), rbtn = $('button[type=submit]', f);
+          var txt = rta.value.trim();
+          if (txt.length < 2) { toast('Escreva uma resposta maior.'); return; }
+          rbtn.disabled = true;
+          post('comment_add', { c: cmtCid, parent_id: pid, body: txt, spoiler: rsp && rsp.checked ? 1 : 0 }).then(function (j) {
+            rbtn.disabled = false;
+            if (j.error) { toast(j.error); return; }
+            var found = findComment(pid);
+            if (found && j.item) {
+              found.item.replies = found.item.replies || [];
+              found.item.replies.push(j.item);
+              renderComments({ total: +(cmtTotal ? cmtTotal.textContent : 0), has_more: cmtMoreWrap ? !cmtMoreWrap.hidden : false, items: cmtItems });
+              toast(j.item.status === 'pending' ? 'Resposta enviada para aprovação.' : 'Resposta publicada!');
+            }
+          }).catch(function () { rbtn.disabled = false; toast('Erro ao responder.'); });
+        });
+        return;
+      }
+
+      var repBtn = ev.target.closest('[data-cmt-report]');
+      if (repBtn) {
+        if (!cmtLogged) { toast('Entre na sua conta para denunciar.'); return; }
+        post('comment_report', { id: +repBtn.dataset.cmtReport }).then(function (j) {
+          if (j.error) { toast(j.error); return; }
+          repBtn.textContent = 'Denunciado';
+          repBtn.disabled = true;
+          toast('Comentário denunciado para revisão.');
+        }).catch(function () { toast('Erro ao denunciar.'); });
+        return;
+      }
+
+      var delBtn = ev.target.closest('[data-cmt-del]');
+      if (delBtn) {
+        var did = +delBtn.dataset.cmtDel;
+        post('comment_delete', { id: did }).then(function (j) {
+          if (j.error) { toast(j.error); return; }
+          var f = findComment(did);
+          var isRoot = f && !f.parent;
+          if (f) f.list.splice(f.idx, 1);
+          var curT = Math.max(0, +(cmtTotal ? cmtTotal.textContent : 0) - (isRoot ? 1 : 0));
+          renderComments({ total: curT, has_more: cmtMoreWrap ? !cmtMoreWrap.hidden : false, items: cmtItems });
+          toast('Comentário excluído.');
+        }).catch(function () { toast('Erro ao excluir.'); });
+      }
+    });
+  }
 })();

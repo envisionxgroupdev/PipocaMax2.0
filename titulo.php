@@ -232,6 +232,8 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 </div>
 
+<?= comments_render_section($c, $user) ?>
+
 <div class="rows">
   <?= render_row('Você também pode gostar', $similar) ?>
 </div>

@@ -10,14 +10,15 @@ function theme_defs(): array
         'natal' => [
             'name' => 'Natal',
             'emoji' => '🎄',
-            'desc' => 'Neve caindo, luzinhas piscando no topo e gorro de Papai Noel no logo.',
+            'desc' => 'Guirlanda com bolas e luzes no topo, flocos de neve cristalinos, céu natalino, destaque dourado no player e pinheiros com neve no rodapé.',
             'from' => '12-01', // 1º de dezembro
             'to' => '01-06',   // até o Dia de Reis
             'opts' => [
-                'snow' => ['Neve caindo', 'Flocos leves pela tela (não cai em cima do player). Mais leve no celular.', '1'],
-                'lights' => ['Luzinhas no topo', 'Pisca-pisca colorido embaixo do menu.', '1'],
-                'hat' => ['Gorro no logo', 'Gorro de Papai Noel em cima da pipoca do logo.', '1'],
-                'toggle' => ['Botão para o visitante desligar a neve', 'Um floquinho no canto da tela para quem não quiser ver a neve.', '1'],
+                'snow' => ['Neve caindo', 'Flocos cristalinos e suaves em camadas pela tela (não cobre o player).', '1'],
+                'lights' => ['Luzinhas no topo', 'Cordão de guirlanda com lâmpadas coloridas e brilho suave no topo.', '1'],
+                'hat' => ['Gorro no logo', 'Gorro de Papai Noel detalhado em cima do logo.', '1'],
+                'decor' => ['Clima natalino (dourado e rubi)', 'Brilho festivo nos cards, barra superior, títulos e botões sem alterar o layout.', '1'],
+                'toggle' => ['Botão para o visitante desligar a neve', 'Botão discreto no canto da tela para pausar/ligar a neve.', '1'],
             ],
         ],
     ];

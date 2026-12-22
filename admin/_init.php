@@ -20,6 +20,7 @@ function admin_header(string $title, string $active = ''): void
         ['auto', 'automatico.php', 'Importação automática', 'wrench'],
         ['canais', 'canais.php', 'TV Online', 'live'],
         ['pedidos', 'pedidos.php', 'Pedidos', 'plus', $pendingReq],
+        ['comentarios', 'comentarios.php', 'Comentários', 'message', comments_pending_count()],
         ['anuncios', 'anuncios.php', 'Anúncios e códigos', 'grid'],
         ['avisos', 'avisos.php', 'Avisos (banners)', 'flag'],
         ['aplicativo', 'aplicativo.php', 'App Android', 'download'],
