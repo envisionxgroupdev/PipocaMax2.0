@@ -11,13 +11,14 @@ if (is_post()) {
         $issues = [];
         foreach ($snap['services'] as $svc) {
             if ($svc['status'] !== 'operational') {
-                $issues[] = $svc['name'] . ' (' . ($stateMap[$svc['status']] ?? $svc['status']) . ')';
+                $detail = ($stateMap[$svc['status']] ?? $svc['status']) . (!empty($svc['check_msg']) ? ' — ' . $svc['check_msg'] : '');
+                $issues[] = $svc['name'] . ' (' . $detail . ')';
             }
         }
         if ($issues) {
-            flash('error', "Verificação concluída: {$snap['online_services']}/{$snap['total_services']} serviços online • Com falha: " . implode(', ', $issues) . '.');
+            flash('error', "Verificação concluída: {$snap['online_services']}/{$snap['total_services']} serviços OK • Instável: " . implode('; ', $issues) . '.');
         } else {
-            flash('success', "Verificação concluída: {$snap['online_services']}/{$snap['total_services']} serviços online.");
+            flash('success', "Verificação concluída: {$snap['online_services']}/{$snap['total_services']} serviços OK (páginas e players acessíveis).");
         }
     } elseif ($act === 'publish_notice') {
         $svc = in_str('service_key', 'tv');
@@ -76,7 +77,7 @@ admin_header('Status dos Serviços', 'status');
     </div>
     <p class="muted small" style="margin:6px 0 0;">
       Serviços online: <b><?= (int)$data['online_services'] ?>/<?= (int)$data['total_services'] ?></b> •
-      Última verificação: <b><?= e(status_time_ago($tv['checked_at'])) ?></b> •
+      Última verificação: <b><?= e(status_time_ago((int)$data['checked_at'])) ?></b> •
       Banco: <b><?= (int)$data['db_ms'] ?> ms</b>
     </p>
   </div>

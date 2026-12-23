@@ -32,57 +32,248 @@ function status_overrides(): array
     return is_array($raw) ? $raw : [];
 }
 
-/** Verifica com segurança SSRF uma URL pública de canal/serviço (sem baixar mídia). */
+/** Verifica com segurança SSRF uma URL pública de canal/player/serviço (seguindo até 3 redirecionamentos, sem baixar vídeo). */
 function status_probe_url(string $url, int $timeout = 4): array
 {
-    $url = trim($url);
-    $p = @parse_url($url);
-    if (!$p || empty($p['scheme']) || empty($p['host'])) {
-        return ['ok' => false, 'code' => 0, 'ms' => 0, 'error' => 'URL inválida'];
-    }
-    $scheme = strtolower($p['scheme']);
-    if (!in_array($scheme, ['http', 'https'], true)) {
-        return ['ok' => false, 'code' => 0, 'ms' => 0, 'error' => 'Protocolo não suportado'];
-    }
-    $host = strtolower(trim($p['host'], '[]'));
-    if (in_array($host, ['localhost', '127.0.0.1', '::1', '0.0.0.0'], true) || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
-        return ['ok' => false, 'code' => 0, 'ms' => 0, 'error' => 'Host local bloqueado'];
-    }
-    $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (@gethostbynamel($host) ?: []);
-    if (!$ips) {
-        return ['ok' => false, 'code' => 0, 'ms' => 0, 'error' => 'Falha de DNS'];
-    }
-    foreach ($ips as $ip) {
-        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-            return ['ok' => false, 'code' => 0, 'ms' => 0, 'error' => 'IP privado bloqueado'];
-        }
-    }
     if (!function_exists('curl_init')) {
         return ['ok' => false, 'code' => 0, 'ms' => 0, 'error' => 'cURL indisponível'];
     }
+    $current = trim($url);
+    $totalMs = 0;
 
+    for ($hop = 0; $hop <= 3; $hop++) {
+        $p = @parse_url($current);
+        if (!$p || empty($p['scheme']) || empty($p['host'])) {
+            return ['ok' => false, 'code' => 0, 'ms' => $totalMs, 'error' => 'URL inválida'];
+        }
+        $scheme = strtolower($p['scheme']);
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            return ['ok' => false, 'code' => 0, 'ms' => $totalMs, 'error' => 'Protocolo não suportado'];
+        }
+        $host = strtolower(trim($p['host'], '[]'));
+        if (in_array($host, ['localhost', '127.0.0.1', '::1', '0.0.0.0'], true) || str_ends_with($host, '.local') || str_ends_with($host, '.internal')) {
+            return ['ok' => false, 'code' => 0, 'ms' => $totalMs, 'error' => 'Host local bloqueado'];
+        }
+        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (@gethostbynamel($host) ?: []);
+        if (!$ips) {
+            return ['ok' => false, 'code' => 0, 'ms' => $totalMs, 'error' => 'Falha de DNS'];
+        }
+        foreach ($ips as $ip) {
+            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                return ['ok' => false, 'code' => 0, 'ms' => $totalMs, 'error' => 'IP privado bloqueado'];
+            }
+        }
+
+        $t0 = microtime(true);
+        $nextUrl = '';
+        $isHtml = false;
+        $buf = '';
+        $ch = curl_init($current);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_CONNECTTIMEOUT => min(3, $timeout),
+            CURLOPT_HTTPHEADER => ['User-Agent: Mozilla/5.0 (compatible; PipocaMax-HealthCheck/1.0)'],
+            CURLOPT_HEADERFUNCTION => static function ($c, $hdr) use (&$nextUrl, &$isHtml): int {
+                if (preg_match('/^location:\s*(.+)$/i', trim($hdr), $m)) {
+                    $nextUrl = trim($m[1]);
+                } elseif (preg_match('/^content-type:\s*([^;\r\n]+)/i', trim($hdr), $m)) {
+                    $ct = strtolower(trim($m[1]));
+                    $isHtml = str_contains($ct, 'text/html') || str_contains($ct, 'text/plain');
+                }
+                return strlen($hdr);
+            },
+            CURLOPT_WRITEFUNCTION => static function ($c, $chunk) use (&$buf, &$isHtml): int {
+                if (!$isHtml) return 0; // não baixa streams ou arquivos de vídeo
+                $len = strlen($chunk);
+                if (strlen($buf) < 4096) $buf .= substr($chunk, 0, 4096 - strlen($buf));
+                return strlen($buf) >= 4096 ? 0 : $len;
+            },
+        ]);
+        curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        $errno = curl_errno($ch);
+        curl_close($ch);
+        $totalMs += (int)round((microtime(true) - $t0) * 1000);
+
+        if ($code >= 300 && $code < 400 && $nextUrl !== '' && $hop < 3) {
+            if (str_starts_with($nextUrl, '//')) {
+                $nextUrl = $scheme . ':' . $nextUrl;
+            } elseif (!preg_match('#^https?://#i', $nextUrl)) {
+                $portPart = isset($p['port']) ? ':' . $p['port'] : '';
+                $nextUrl = $scheme . '://' . $p['host'] . $portPart . '/' . ltrim($nextUrl, '/');
+            }
+            $current = $nextUrl;
+            continue;
+        }
+
+        // CURLE_WRITE_ERROR (23) com HTTP 2xx/3xx significa que respondeu headers/trecho OK e abortamos o restante
+        $ok = ($code >= 200 && $code < 400);
+        if ($ok && $isHtml && preg_match('/<title[^>]*>[^<]*(?:\b404\b|não encontrad[oa]|not found)/i', $buf)) {
+            $ok = false;
+            $code = 404;
+            $err = 'Erro 404 na página';
+        }
+        if (!$ok && $err === '' && $code >= 400) $err = 'Erro HTTP ' . $code;
+        if ($errno === 23 && $ok) $err = '';
+        return ['ok' => $ok, 'code' => $code, 'ms' => $totalMs, 'error' => $err];
+    }
+
+    return ['ok' => false, 'code' => 0, 'ms' => $totalMs, 'error' => 'Muitos redirecionamentos'];
+}
+
+/** Verifica se uma página do próprio site está acessível (sem erro 404, 5xx ou erro fatal). */
+function status_probe_local_page(string $file, string $routePath = ''): array
+{
+    $full = PM_ROOT . '/' . ltrim($file, '/');
+    if (!is_file($full) || !is_readable($full)) {
+        return ['ok' => false, 'code' => 404, 'ms' => 0, 'error' => 'Página não encontrada (' . $file . ')'];
+    }
+
+    // No servidor embutido do PHP (cli-server) ou CLI, evita loopback HTTP
+    if (in_array(PHP_SAPI, ['cli-server', 'cli'], true)) {
+        if (function_exists('exec')) {
+            $out = [];
+            $rc = 0;
+            @exec('php -l ' . escapeshellarg($full) . ' 2>&1', $out, $rc);
+            if ($rc !== 0) {
+                return ['ok' => false, 'code' => 500, 'ms' => 1, 'error' => 'Página quebrada (' . $file . ')'];
+            }
+        }
+        return ['ok' => true, 'code' => 200, 'ms' => 1, 'error' => ''];
+    }
+
+    if (!function_exists('curl_init') || !function_exists('site_url')) {
+        return ['ok' => true, 'code' => 200, 'ms' => 1, 'error' => ''];
+    }
+
+    $normPath = $routePath === '' ? '' : '/' . ltrim($routePath, '/');
+    $target = site_url($normPath === '' ? '' : (BASE_URL . $normPath));
     $t0 = microtime(true);
-    $ch = curl_init($url);
+    $buf = '';
+    $ch = curl_init($target);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => false,
-        CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_TIMEOUT => $timeout,
-        CURLOPT_CONNECTTIMEOUT => min(3, $timeout),
-        CURLOPT_HTTPHEADER => ['User-Agent: PipocaMax-HealthCheck/1.0'],
-        CURLOPT_WRITEFUNCTION => static fn($c, $chunk): int => 0,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS => 3,
+        CURLOPT_TIMEOUT => 4,
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_HTTPHEADER => ['User-Agent: Mozilla/5.0 (compatible; PipocaMax-HealthCheck/1.0)'],
+        CURLOPT_WRITEFUNCTION => static function ($c, $chunk) use (&$buf): int {
+            $len = strlen($chunk);
+            if (strlen($buf) < 8192) $buf .= substr($chunk, 0, 8192 - strlen($buf));
+            return strlen($buf) >= 8192 ? 0 : $len;
+        },
     ]);
     curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err = curl_error($ch);
-    $errno = curl_errno($ch);
     curl_close($ch);
-    $ms = (int)round((microtime(true) - $t0) * 1000);
+    $ms = max(1, (int)round((microtime(true) - $t0) * 1000));
 
-    // CURLE_WRITE_ERROR (23) com HTTP 2xx/3xx significa que respondeu headers OK e abortamos o stream de vídeo de propósito
-    $ok = ($code >= 200 && $code < 400);
-    if (!$ok && $err === '' && $code >= 400) $err = 'HTTP ' . $code;
-    if ($errno === 23 && $ok) $err = '';
-    return ['ok' => $ok, 'code' => $code, 'ms' => $ms, 'error' => $err];
+    // Desafio de bot da Cloudflare no loopback do servidor não indica página fora do ar
+    if ($code === 403 && (stripos($buf, 'cf-') !== false || stripos($buf, 'cloudflare') !== false || stripos($buf, 'Just a moment') !== false)) {
+        return ['ok' => true, 'code' => 200, 'ms' => $ms, 'error' => ''];
+    }
+    if ($code === 404 || $code >= 500 || $code === 0) {
+        return [
+            'ok' => false,
+            'code' => $code,
+            'ms' => $ms,
+            'error' => $code === 404 ? 'Erro 404 na página' : ($code >= 500 ? 'Erro HTTP ' . $code : ($err ?: 'Página inacessível')),
+        ];
+    }
+    if (stripos($buf, 'Fatal error:') !== false || stripos($buf, 'Parse error:') !== false || stripos($buf, 'Ops, algo deu errado') !== false) {
+        return ['ok' => false, 'code' => 500, 'ms' => $ms, 'error' => 'Página quebrada (erro interno)'];
+    }
+    return ['ok' => true, 'code' => $code, 'ms' => $ms, 'error' => ''];
+}
+
+/** Verifica acessibilidade de páginas principais e players cadastrados/API/Xtream. */
+function status_probe_players_health(): array
+{
+    $t0 = microtime(true);
+    $xtreamOn = setting('xtream_on', '0') === '1';
+    $vjsMovieOn = function_exists('vjs_api_enabled') && vjs_api_enabled('movie');
+    $vjsEpOn = function_exists('vjs_api_enabled') && vjs_api_enabled('episode');
+    $apiMovieOn = function_exists('api_has_movie_players') && api_has_movie_players();
+    $apiEpOn = function_exists('api_has_episode_players') && api_has_episode_players();
+    $manualCount = (int)q_val("SELECT COUNT(*) FROM players WHERE url <> ''");
+    $publishedCount = (int)q_val("SELECT COUNT(*) FROM contents WHERE status = 'published'");
+
+    if (!$xtreamOn && !$vjsMovieOn && !$vjsEpOn && !$apiMovieOn && !$apiEpOn && $manualCount === 0) {
+        return ['ok' => $publishedCount === 0, 'ms' => max(1, (int)round((microtime(true) - $t0) * 1000)), 'msg' => $publishedCount === 0 ? 'Nenhum título publicado' : 'Sem player configurado'];
+    }
+
+    $sampleMovie = q_one("SELECT * FROM contents WHERE status = 'published' AND type = 'movie' ORDER BY id DESC LIMIT 1");
+    if ($sampleMovie) {
+        $titCheck = status_probe_local_page('titulo.php', ltrim(content_url($sampleMovie), '/'));
+        if (!$titCheck['ok']) {
+            return ['ok' => false, 'ms' => $titCheck['ms'], 'msg' => 'Página de player quebrada: ' . $titCheck['error']];
+        }
+        $resolved = function_exists('players_in_order')
+            ? players_in_order('movie', vjs_api_player($sampleMovie), api_players_movie($sampleMovie), q_all('SELECT * FROM players WHERE content_id = ? ORDER BY sort, id', [(int)$sampleMovie['id']]))
+            : [];
+        $activeResolved = array_values(array_filter($resolved, fn($p) => empty($p['unavail']) && !empty($p['url'])));
+        if (!$activeResolved) {
+            return ['ok' => false, 'ms' => max(1, (int)round((microtime(true) - $t0) * 1000)), 'msg' => 'Título sem player disponível'];
+        }
+    } else {
+        $titCheck = status_probe_local_page('titulo.php');
+        if (!$titCheck['ok']) {
+            return ['ok' => false, 'ms' => $titCheck['ms'], 'msg' => 'Página de player quebrada: ' . $titCheck['error']];
+        }
+    }
+
+    if ($xtreamOn && trim((string)setting('xtream_server')) !== '' && function_exists('xtream_test_connection')) {
+        try {
+            xtream_test_connection();
+        } catch (Throwable $e) {
+            return ['ok' => false, 'ms' => max(1, (int)round((microtime(true) - $t0) * 1000)), 'msg' => 'Player Próprio indisponível: ' . $e->getMessage()];
+        }
+    }
+
+    // Coleta até 4 URLs únicas de players (API, VJS, manuais) para detectar erro 404 ou página fora do ar
+    $urls = [];
+    if ($sampleMovie) {
+        if ($vjsMovieOn && function_exists('vjs_api_url') && ($u = vjs_api_url($sampleMovie))) $urls[$u] = true;
+        if ($apiMovieOn && function_exists('api_players_movie')) {
+            foreach (api_players_movie($sampleMovie) as $ap) {
+                if (!empty($ap['url']) && preg_match('#^https?://#i', (string)$ap['url'])) $urls[$ap['url']] = true;
+            }
+        }
+    }
+    $sampleEp = q_one("SELECT c.*, s.season_number, e.episode_number FROM episodes e JOIN seasons s ON s.id = e.season_id JOIN contents c ON c.id = e.content_id WHERE c.status = 'published' ORDER BY e.id DESC LIMIT 1");
+    if ($sampleEp) {
+        $sn = (int)$sampleEp['season_number'];
+        $en = (int)$sampleEp['episode_number'];
+        if ($vjsEpOn && function_exists('vjs_api_url') && ($u = vjs_api_url($sampleEp, $sn, $en))) $urls[$u] = true;
+        if ($apiEpOn && function_exists('api_players_episode')) {
+            foreach (api_players_episode($sampleEp, $sn, $en) as $ap) {
+                if (!empty($ap['url']) && preg_match('#^https?://#i', (string)$ap['url'])) $urls[$ap['url']] = true;
+            }
+        }
+    }
+    foreach (q_all("SELECT url FROM players WHERE url <> '' GROUP BY url ORDER BY MAX(id) DESC LIMIT 5") as $mr) {
+        if (preg_match('#^https?://#i', (string)$mr['url'])) $urls[$mr['url']] = true;
+    }
+
+    $checkedUrls = array_slice(array_keys($urls), 0, 5);
+    $probeMs = 0;
+    foreach ($checkedUrls as $u) {
+        $r = status_probe_url($u, 4);
+        $probeMs += $r['ms'];
+        // HTTP 403 em cURL do servidor costuma ser bloqueio de bot/hotlink de embed que abre no navegador;
+        // 404, 410, 5xx e falha de DNS/conexão indicam player fora do ar ou quebrado.
+        if (!$r['ok'] && $r['code'] !== 403) {
+            $reason = $r['code'] === 404 ? 'Player retornando erro 404' : ('Player inacessível (' . ($r['error'] ?: 'erro') . ')');
+            return ['ok' => false, 'ms' => max(1, $probeMs), 'msg' => $reason];
+        }
+    }
+
+    return ['ok' => true, 'ms' => max(1, $probeMs ?: (int)round((microtime(true) - $t0) * 1000)), 'msg' => 'Players acessíveis'];
 }
 
 /** Testa canais da TV Online (com cache de 10 min ou sob demanda). */
@@ -134,37 +325,67 @@ function status_probe_tv_channels(bool $force = false, int $limit = 36): array
     return $payload;
 }
 
-/** Diagnóstico completo disparado pelo administrador (TV + Banco + Xtream + TMDB). */
+/** Verifica acessibilidade de todos os serviços (páginas, TV, players, TMDB e comunidade). */
 function status_run_deep_check(): array
 {
-    $tv = status_probe_tv_channels(true, 48);
-
-    $xtreamStatus = null;
-    if (setting('xtream_on', '0') === '1' && trim((string)setting('xtream_server')) !== '' && function_exists('xtream_test_connection')) {
-        $t0 = microtime(true);
-        try {
-            $info = xtream_test_connection();
-            $xtreamStatus = ['ok' => true, 'ms' => (int)round((microtime(true) - $t0) * 1000), 'msg' => 'Conectado (' . ($info['status'] ?? 'Active') . ')'];
-        } catch (Throwable $e) {
-            $xtreamStatus = ['ok' => false, 'ms' => (int)round((microtime(true) - $t0) * 1000), 'msg' => $e->getMessage()];
+    // 1. Portal Web & Catálogo (abre normal sem 404 ou página quebrada)
+    $siteStatus = ['ok' => true, 'ms' => 1, 'msg' => 'Páginas acessíveis'];
+    foreach (['index.php' => '', 'filmes.php' => 'filmes', 'series.php' => 'series', 'animes.php' => 'animes'] as $f => $route) {
+        $r = status_probe_local_page($f, $route);
+        if (!$r['ok']) {
+            $siteStatus = ['ok' => false, 'ms' => $r['ms'], 'msg' => $r['error']];
+            break;
         }
+        $siteStatus['ms'] = max($siteStatus['ms'], $r['ms']);
     }
 
+    // 2. TV Online (/tv acessível + canais ativos sem 404/offline)
+    $tv = status_probe_tv_channels(true, 48);
+    $tvPage = status_probe_local_page('tv.php', 'tv');
+    if (!$tvPage['ok']) {
+        $tvStatus = ['ok' => false, 'ms' => $tvPage['ms'], 'msg' => $tvPage['error']];
+    } elseif ($tv['offline'] > 0 || $tv['degraded'] > 0) {
+        $badTv = (int)$tv['offline'] + (int)$tv['degraded'];
+        $tvStatus = ['ok' => false, 'ms' => $tv['avg_ms'] ?: $tvPage['ms'], 'msg' => "$badTv canal(is) com erro 404 ou offline"];
+    } else {
+        $tvStatus = ['ok' => true, 'ms' => $tv['avg_ms'] ?: $tvPage['ms'], 'msg' => 'Página e canais acessíveis'];
+    }
+
+    // 3. Servidores de Vídeo & Players (tem player e não dá erro 404)
+    $playersStatus = status_probe_players_health();
+
+    // 4. Motor de Catálogo (TMDB)
     $tmdbStatus = null;
     if (tmdb_configured() && function_exists('tmdb_request')) {
         $t0 = microtime(true);
         try {
             tmdb_request('configuration');
-            $tmdbStatus = ['ok' => true, 'ms' => (int)round((microtime(true) - $t0) * 1000), 'msg' => 'API TMDB respondendo'];
+            $tmdbStatus = ['ok' => true, 'ms' => max(1, (int)round((microtime(true) - $t0) * 1000)), 'msg' => 'API TMDB respondendo'];
         } catch (Throwable $e) {
-            $tmdbStatus = ['ok' => false, 'ms' => (int)round((microtime(true) - $t0) * 1000), 'msg' => $e->getMessage()];
+            $tmdbStatus = ['ok' => false, 'ms' => max(1, (int)round((microtime(true) - $t0) * 1000)), 'msg' => 'Falha ao consultar TMDB'];
         }
+    } else {
+        $tmdbStatus = ['ok' => true, 'ms' => 1, 'msg' => 'Integração TMDB opcional'];
+    }
+
+    // 5. Contas, Pedidos & Comentários
+    $commStatus = ['ok' => true, 'ms' => 1, 'msg' => 'Páginas acessíveis'];
+    foreach (['pedidos.php' => 'pedidos', 'login.php' => 'login'] as $f => $route) {
+        $r = status_probe_local_page($f, $route);
+        if (!$r['ok']) {
+            $commStatus = ['ok' => false, 'ms' => $r['ms'], 'msg' => $r['error']];
+            break;
+        }
+        $commStatus['ms'] = max($commStatus['ms'], $r['ms']);
     }
 
     $deep = [
         'checked_at' => time(),
-        'xtream' => $xtreamStatus,
+        'site' => $siteStatus,
+        'tv' => $tvStatus,
+        'players' => $playersStatus,
         'tmdb' => $tmdbStatus,
+        'community' => $commStatus,
     ];
     set_setting('status_deep_check', json_encode($deep, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     return ['tv' => $tv, 'deep' => $deep];
@@ -399,32 +620,31 @@ function status_collect(bool $forAdmin = false): array
 
     $logHealth = status_log_health();
 
-    // Determina estado automático de cada componente
-    $siteAuto = !$dbOk ? 'outage' : ($maintOn ? 'maintenance' : ($logHealth['count_1h'] >= 10 ? 'degraded' : 'operational'));
-    if ($tvActive === 0) {
-        $tvAuto = 'operational';
-    } elseif ($tvChecked > 0 && $tvOffline === $tvActive) {
-        $tvAuto = 'outage';
-    } elseif ($tvOffline > 0 || $tvDegraded > 0 || !empty($tvSourceErrors) || array_sum($chReports) >= 3) {
-        $tvAuto = 'degraded';
-    } else {
-        $tvAuto = 'operational';
-    }
+    // Acessibilidade dos serviços: OK se acessível; Instável (degraded) se off, quebrado, sem player ou erro 404
+    $siteCheckFailed = !$dbOk || (isset($deep['site']['ok']) && $deep['site']['ok'] === false);
+    $siteAuto = $maintOn ? 'maintenance' : ($siteCheckFailed ? 'degraded' : 'operational');
+
+    $tvCheckFailed = (isset($deep['tv']['ok']) && $deep['tv']['ok'] === false)
+        || ($tvActive > 0 && ($tvOffline > 0 || $tvDegraded > 0));
+    $tvAuto = $tvCheckFailed ? 'degraded' : 'operational';
 
     $xtreamOn = setting('xtream_on', '0') === '1';
     $xtreamCount = function_exists('xtream_mapping') ? count(xtream_mapping()) : 0;
     $apiPlayersOn = (function_exists('api_has_movie_players') && api_has_movie_players()) || (function_exists('api_has_episode_players') && api_has_episode_players());
-    $maintPlayers = function_exists('player_maint_map') ? player_maint_map() : [];
-    $maintPlayersCount = count($maintPlayers['movie'] ?? []) + count($maintPlayers['episode'] ?? []);
-    $xtreamProbeFailed = isset($deep['xtream']['ok']) && $deep['xtream']['ok'] === false;
-    $playersAuto = ($xtreamProbeFailed && !$apiPlayersOn) ? 'outage'
-        : (($xtreamProbeFailed || $openPlayerReports24h >= 5 || $maintPlayersCount > 0) ? 'degraded' : 'operational');
+    $vjsAnyOn = function_exists('vjs_api_enabled') && (vjs_api_enabled('movie') || vjs_api_enabled('episode'));
+    $manualPlayersCount = (int)q_val("SELECT COUNT(*) FROM players WHERE url <> ''");
+    $hasAnyPlayer = $xtreamOn || $apiPlayersOn || $vjsAnyOn || $manualPlayersCount > 0;
+    $publishedCount = (int)($counts['movies'] ?? 0) + (int)($counts['series'] ?? 0) + (int)($counts['animes'] ?? 0);
+    $playersCheckFailed = ($publishedCount > 0 && !$hasAnyPlayer)
+        || (isset($deep['players']['ok']) && $deep['players']['ok'] === false);
+    $playersAuto = $playersCheckFailed ? 'degraded' : 'operational';
 
     $tmdbOk = tmdb_configured();
-    $tmdbProbeFailed = isset($deep['tmdb']['ok']) && $deep['tmdb']['ok'] === false;
-    $tmdbAuto = $tmdbProbeFailed ? 'degraded' : 'operational';
+    $tmdbCheckFailed = isset($deep['tmdb']['ok']) && $deep['tmdb']['ok'] === false;
+    $tmdbAuto = $tmdbCheckFailed ? 'degraded' : 'operational';
 
-    $commAuto = $dbOk ? 'operational' : 'outage';
+    $commCheckFailed = !$dbOk || (isset($deep['community']['ok']) && $deep['community']['ok'] === false);
+    $commAuto = $commCheckFailed ? 'degraded' : 'operational';
 
     $pickStatus = static function (string $key, string $auto) use ($overrides, $incBySvc): string {
         $ov = $overrides[$key] ?? 'auto';
@@ -440,8 +660,11 @@ function status_collect(bool $forAdmin = false): array
             'group' => 'Infraestrutura',
             'status' => $pickStatus('site', $siteAuto),
             'override' => $overrides['site'] ?? 'auto',
-            'summary' => $maintOn ? 'Site em manutenção programada' : number_format((int)($counts['movies'] ?? 0) + (int)($counts['series'] ?? 0) + (int)($counts['animes'] ?? 0), 0, ',', '.') . ' títulos disponíveis no catálogo',
-            'latency_ms' => $dbMs,
+            'summary' => $siteCheckFailed && !empty($deep['site']['msg'])
+                ? (string)$deep['site']['msg']
+                : ($maintOn ? 'Site em manutenção programada' : number_format($publishedCount, 0, ',', '.') . ' títulos disponíveis no catálogo'),
+            'check_msg' => $siteCheckFailed ? (string)($deep['site']['msg'] ?? 'Página inacessível') : '',
+            'latency_ms' => (int)($deep['site']['ms'] ?? $dbMs),
         ],
         [
             'key' => 'tv',
@@ -449,8 +672,11 @@ function status_collect(bool $forAdmin = false): array
             'group' => 'Player & Mídia',
             'status' => $pickStatus('tv', $tvAuto),
             'override' => $overrides['tv'] ?? 'auto',
-            'summary' => $tvActive === 0 ? 'Nenhum canal ativo no momento' : "$tvOnline/$tvActive canais online" . ($tvOffline > 0 ? " • $tvOffline offline" : ''),
-            'latency_ms' => $latN > 0 ? (int)round($latSum / $latN) : $dbMs,
+            'summary' => $tvCheckFailed && !empty($deep['tv']['msg'])
+                ? (string)$deep['tv']['msg']
+                : ($tvActive === 0 ? 'Nenhum canal ativo no momento' : "$tvOnline/$tvActive canais online" . ($tvOffline > 0 ? " • $tvOffline offline" : '')),
+            'check_msg' => $tvCheckFailed ? (string)($deep['tv']['msg'] ?? 'Canal com erro 404 ou offline') : '',
+            'latency_ms' => $latN > 0 ? (int)round($latSum / $latN) : (int)($deep['tv']['ms'] ?? $dbMs),
         ],
         [
             'key' => 'players',
@@ -458,8 +684,11 @@ function status_collect(bool $forAdmin = false): array
             'group' => 'Player & Mídia',
             'status' => $pickStatus('players', $playersAuto),
             'override' => $overrides['players'] ?? 'auto',
-            'summary' => ($xtreamOn ? "Player Próprio ($xtreamCount vinculados)" : 'Player Padrão') . ($apiPlayersOn ? ' • APIs externas ativas' : '') . ($maintPlayersCount ? " • $maintPlayersCount em manutenção" : ''),
-            'latency_ms' => (int)($deep['xtream']['ms'] ?? $dbMs),
+            'summary' => $playersCheckFailed
+                ? (string)($deep['players']['msg'] ?? ($hasAnyPlayer ? 'Player com falha ou erro 404' : 'Sem player configurado'))
+                : (($xtreamOn ? "Player Próprio ($xtreamCount vinculados)" : 'Player Padrão') . ($apiPlayersOn ? ' • APIs externas ativas' : '')),
+            'check_msg' => $playersCheckFailed ? (string)($deep['players']['msg'] ?? ($hasAnyPlayer ? 'Player com erro 404' : 'Sem player configurado')) : '',
+            'latency_ms' => (int)($deep['players']['ms'] ?? $dbMs),
         ],
         [
             'key' => 'tmdb',
@@ -467,7 +696,8 @@ function status_collect(bool $forAdmin = false): array
             'group' => 'API & Catálogo',
             'status' => $pickStatus('tmdb', $tmdbAuto),
             'override' => $overrides['tmdb'] ?? 'auto',
-            'summary' => $tmdbOk ? ($tmdbProbeFailed ? 'Falha na consulta ao TMDB' : 'Capas e sinopses sincronizadas') : 'Integração TMDB opcional',
+            'summary' => $tmdbOk ? ($tmdbCheckFailed ? (string)($deep['tmdb']['msg'] ?? 'Falha na consulta ao TMDB') : 'Capas e sinopses sincronizadas') : 'Integração TMDB opcional',
+            'check_msg' => $tmdbCheckFailed ? (string)($deep['tmdb']['msg'] ?? 'Falha ao consultar TMDB') : '',
             'latency_ms' => (int)($deep['tmdb']['ms'] ?? $dbMs),
         ],
         [
@@ -476,8 +706,11 @@ function status_collect(bool $forAdmin = false): array
             'group' => 'Aplicação Web',
             'status' => $pickStatus('community', $commAuto),
             'override' => $overrides['community'] ?? 'auto',
-            'summary' => 'Login, Minha Lista' . (function_exists('comments_enabled') && comments_enabled() ? ', Comentários' : '') . ' e Notificações',
-            'latency_ms' => $dbMs,
+            'summary' => $commCheckFailed && !empty($deep['community']['msg'])
+                ? (string)$deep['community']['msg']
+                : ('Login, Minha Lista' . (function_exists('comments_enabled') && comments_enabled() ? ', Comentários' : '') . ' e Notificações'),
+            'check_msg' => $commCheckFailed ? (string)($deep['community']['msg'] ?? 'Página inacessível') : '',
+            'latency_ms' => (int)($deep['community']['ms'] ?? $dbMs),
         ],
     ];
 
@@ -515,12 +748,13 @@ function status_collect(bool $forAdmin = false): array
     if ($tvOffline > 0) $alerts[] = ['lvl' => 'bad', 'msg' => "$tvOffline canal(is) da TV Online falharam na verificação automática.", 'href' => 'admin/canais.php'];
     if ($tvDegraded > 0) $alerts[] = ['lvl' => 'warn', 'msg' => "$tvDegraded canal(is) da TV Online estão instáveis ou com múltiplos reportes.", 'href' => 'admin/canais.php'];
     if ($tvSourceErrors) $alerts[] = ['lvl' => 'bad', 'msg' => count($tvSourceErrors) . ' lista(s) M3U/IPTV apresentaram erro na última importação.', 'href' => 'admin/canais.php#listas'];
-    if ($xtreamProbeFailed) $alerts[] = ['lvl' => 'bad', 'msg' => 'Falha no servidor Xtream: ' . ($deep['xtream']['msg'] ?? 'erro de conexão'), 'href' => 'admin/videojs.php'];
+    if ($playersCheckFailed) $alerts[] = ['lvl' => 'warn', 'msg' => 'Servidores de Vídeo & Players: ' . ($deep['players']['msg'] ?? 'falha ou erro 404 detectado'), 'href' => 'admin/videojs.php'];
     if ($openPlayerReports24h >= 3) $alerts[] = ['lvl' => 'warn', 'msg' => "$openPlayerReports24h reporte(s) de player aberto(s) nas últimas 24h.", 'href' => 'admin/reportes.php'];
     if ($logHealth['count_1h'] >= 3) $alerts[] = ['lvl' => 'warn', 'msg' => $logHealth['count_1h'] . ' erro(s) registrado(s) no log PHP na última hora.', 'href' => 'admin/status.php#logs'];
 
     $okHist = count(array_filter($history, fn($h) => ($h['s'] ?? '') === 'operational'));
     $uptimePct = $history ? round(($okHist / count($history)) * 100, 1) : 100.0;
+    $lastCheckedTs = max((int)($tvProbe['checked_at'] ?? 0), (int)($deep['checked_at'] ?? 0));
 
     return [
         'overall' => $overall,
@@ -529,9 +763,9 @@ function status_collect(bool $forAdmin = false): array
         'uptime_pct' => $uptimePct,
         'online_services' => $onlineServices,
         'total_services' => count($services),
-        'checked_at' => (int)($tvProbe['checked_at'] ?? time()),
+        'checked_at' => $lastCheckedTs > 0 ? $lastCheckedTs : time(),
         'checked_time' => date('H:i:s'),
-        'checked_ago' => status_time_ago((int)($tvProbe['checked_at'] ?? time())),
+        'checked_ago' => status_time_ago($lastCheckedTs > 0 ? $lastCheckedTs : time()),
         'db_ms' => $dbMs,
         'catalog' => [
             'movies' => (int)($counts['movies'] ?? 0),
