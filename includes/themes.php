@@ -71,11 +71,18 @@ function theme_active(): string
     return $active;
 }
 
+/** Verifica se ao menos um elemento visual do tema está ativo */
+function theme_has_visual(string $key): bool
+{
+    $o = theme_opts($key);
+    return !empty($o['snow']) || !empty($o['lights']) || !empty($o['hat']) || !empty($o['decor']);
+}
+
 /** Classes para o <body> */
 function theme_body_class(): string
 {
     $t = theme_active();
-    if ($t === '') return '';
+    if ($t === '' || !theme_has_visual($t)) return '';
     $cls = ['theme-' . $t];
     foreach (theme_opts($t) as $k => $on) if ($on) $cls[] = 't-' . $k;
     return implode(' ', $cls);
@@ -85,7 +92,7 @@ function theme_body_class(): string
 function theme_head(): string
 {
     $t = theme_active();
-    if ($t === '') return '';
+    if ($t === '' || !theme_has_visual($t)) return '';
     $css = inline_css('css/theme-' . $t . '.css');
     return $css !== '' ? '<style>' . $css . '</style>' : '<link rel="stylesheet" href="' . e(asset('css/theme-' . $t . '.css')) . '">';
 }
@@ -94,7 +101,7 @@ function theme_head(): string
 function theme_header_extras(): string
 {
     $t = theme_active();
-    if ($t !== 'natal') return '';
+    if ($t !== 'natal' || !theme_has_visual($t)) return '';
     $o = theme_opts('natal');
     return $o['lights'] ? '<div class="xmas-lights" aria-hidden="true"><i></i><i></i></div>' : '';
 }
@@ -103,7 +110,7 @@ function theme_header_extras(): string
 function theme_footer(): string
 {
     $t = theme_active();
-    if ($t !== 'natal') return '';
+    if ($t !== 'natal' || !theme_has_visual($t)) return '';
     $o = theme_opts('natal');
     if (!$o['snow']) return '';
     return '<script src="' . e(asset('js/theme-natal.js')) . '" defer data-toggle="' . ($o['toggle'] ? '1' : '0') . '"></script>';

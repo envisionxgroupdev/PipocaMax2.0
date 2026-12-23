@@ -662,10 +662,8 @@ body.ann-has-bottom { padding-bottom: var(--ann-b, 0px); }
 .tg-float { position: fixed; right: 18px; bottom: 18px; z-index: 55; width: 54px; height: 54px; border-radius: 50%; background: #229ed9; color: #fff; display: grid; place-items: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); transition: transform .2s; }
 .tg-float:hover { transform: scale(1.08); color: #fff; }
 .tg-float .tg-logo { margin-left: -2px; }
-.tg-float-on .xmas-snow-btn { bottom: 84px; }
 @media (max-width: 900px) {
   .tg-float { bottom: calc(76px + env(safe-area-inset-bottom)); right: 12px; width: 48px; height: 48px; }
-  .tg-float-on .xmas-snow-btn { bottom: calc(132px + env(safe-area-inset-bottom)); }
   .tg-head { width: 34px; height: 34px; }
 }
 @media (max-width: 640px) {

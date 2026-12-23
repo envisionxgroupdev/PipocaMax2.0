@@ -5,9 +5,20 @@ if (is_post()) {
     csrf_check();
     $act = in_str('act');
     if ($act === 'deep_check') {
-        $res = status_run_deep_check();
-        $tv = $res['tv'];
-        flash('success', "Diagnóstico concluído: {$tv['online']} canal(is) online, {$tv['degraded']} instável(is), {$tv['offline']} offline.");
+        status_run_deep_check();
+        $snap = status_collect(true);
+        $stateMap = ['outage' => 'Offline', 'maintenance' => 'Manutenção', 'degraded' => 'Instável'];
+        $issues = [];
+        foreach ($snap['services'] as $svc) {
+            if ($svc['status'] !== 'operational') {
+                $issues[] = $svc['name'] . ' (' . ($stateMap[$svc['status']] ?? $svc['status']) . ')';
+            }
+        }
+        if ($issues) {
+            flash('error', "Verificação concluída: {$snap['online_services']}/{$snap['total_services']} serviços online • Com falha: " . implode(', ', $issues) . '.');
+        } else {
+            flash('success', "Verificação concluída: {$snap['online_services']}/{$snap['total_services']} serviços online.");
+        }
     } elseif ($act === 'publish_notice') {
         $svc = in_str('service_key', 'tv');
         $sev = in_str('severity', 'degraded');
@@ -64,9 +75,9 @@ admin_header('Status dos Serviços', 'status');
       <h2 style="margin:0; font-size:20px;"><?= e($meta['hero']) ?></h2>
     </div>
     <p class="muted small" style="margin:6px 0 0;">
+      Serviços online: <b><?= (int)$data['online_services'] ?>/<?= (int)$data['total_services'] ?></b> •
       Última verificação: <b><?= e(status_time_ago($tv['checked_at'])) ?></b> •
-      Banco: <b><?= (int)$data['db_ms'] ?> ms</b> •
-      Reportes abertos: <b><?= (int)$data['reports_open'] ?></b>
+      Banco: <b><?= (int)$data['db_ms'] ?> ms</b>
     </p>
   </div>
   <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -167,54 +178,6 @@ admin_header('Status dos Serviços', 'status');
     </form>
   </section>
 </div>
-
-<section class="panel" style="margin-top:18px;">
-  <div class="panel-head">
-    <h2>Resumo técnico (TV Online e sistema)</h2>
-    <a class="btn btn-sm" href="<?= e(url('admin/canais.php')) ?>">Gerenciar canais</a>
-  </div>
-  <p class="muted small" style="margin:0 0 10px;">
-    Canais TV Online: <b><?= (int)$tv['online'] ?>/<?= (int)$tv['active'] ?> online</b>
-    <?php if ($tv['offline'] > 0): ?> • <b style="color:#ff6b73;"><?= (int)$tv['offline'] ?> offline</b><?php endif; ?>
-    <?php if ($tv['degraded'] > 0): ?> • <b style="color:#fde047;"><?= (int)$tv['degraded'] ?> instável(is)</b><?php endif; ?>
-    • Erros PHP (24h): <b><?= (int)$data['logs']['count_24h'] ?></b>
-  </p>
-  <?php if ($tv['source_errors']): ?>
-    <div class="alert alert-error" style="margin-bottom:10px;">
-      <b>Erros nas listas M3U:</b>
-      <?php foreach ($tv['source_errors'] as $se): ?>
-        <div>• <?= e($se['name']) ?>: <?= e($se['error']) ?></div>
-      <?php endforeach; ?>
-    </div>
-  <?php endif; ?>
-  <?php if ($tv['channels']): ?>
-    <?php $badChannels = array_values(array_filter($tv['channels'], fn($c) => $c['state'] !== 'online' || $c['reports'] > 0)); ?>
-    <?php if ($badChannels): ?>
-      <div style="overflow:auto; margin-bottom:10px;">
-        <table class="tbl">
-          <thead><tr><th>Canal com problema</th><th>Status</th><th>HTTP / Erro</th><th>Reportes</th><th>Ação</th></tr></thead>
-          <tbody>
-            <?php foreach ($badChannels as $ch): ?>
-              <tr>
-                <td><b><?= e($ch['name']) ?></b></td>
-                <td><span class="pill pill-warn"><?= e($ch['state']) ?></span></td>
-                <td><small><?= $ch['code'] ? 'HTTP ' . (int)$ch['code'] : e($ch['error'] ?: '—') ?></small></td>
-                <td><?= (int)$ch['reports'] ?></td>
-                <td><a class="btn btn-sm" href="<?= e(url('admin/canais.php?editar=' . $ch['id'])) ?>">Editar</a></td>
-              </tr>
-            <?php endforeach; ?>
-          </tbody>
-        </table>
-      </div>
-    <?php endif; ?>
-  <?php endif; ?>
-  <?php if ($data['logs']['recent']): ?>
-    <details id="logs">
-      <summary class="small" style="cursor:pointer; color:var(--muted);">Ver últimos registros do sistema (<?= count($data['logs']['recent']) ?>)</summary>
-      <pre style="margin:10px 0 0; padding:12px; background:#0d0d0d; border-radius:8px; overflow:auto; max-height:220px; font-size:12px; color:#ddd;"><?= e(implode("\n", $data['logs']['recent'])) ?></pre>
-    </details>
-  <?php endif; ?>
-</section>
 
 <?php if ($data['incidents']): ?>
 <section class="panel" style="margin-top:18px;">

@@ -45,8 +45,9 @@ admin_header('Temas', 'temas');
     <span class="theme-emoji"><?= $d['emoji'] ?></span>
     <div>
       <h2><?= e($d['name']) ?>
-        <?php if ($active === $key): ?><span class="pill pill-ok">No ar agora</span>
-        <?php elseif ($mode === 'auto'): ?><span class="pill">Liga sozinho dia <?= $fd ?>/<?= $months[$fm - 1] ?></span>
+        <?php if ($active === $key && $mode === 'auto'): ?><span class="pill pill-ok">No ar agora (desliga após <?= $td ?>/<?= $months[$tm - 1] ?>)</span>
+        <?php elseif ($active === $key): ?><span class="pill pill-ok">No ar agora</span>
+        <?php elseif ($mode === 'auto'): ?><span class="pill">Desligado agora (liga <?= $fd ?>/<?= $months[$fm - 1] ?> até <?= $td ?>/<?= $months[$tm - 1] ?>)</span>
         <?php else: ?><span class="pill">Desligado</span><?php endif; ?>
       </h2>
       <p class="muted small"><?= e($d['desc']) ?></p>
@@ -55,7 +56,11 @@ admin_header('Temas', 'temas');
   </div>
 
   <div class="theme-modes">
-    <?php foreach (['off' => ['Desligado', 'O site fica normal.'], 'on' => ['Ligado', 'Fica no ar até você desligar.'], 'auto' => ['Automático', 'Liga e desliga sozinho nas datas abaixo, todo ano.']] as $m => [$lbl, $sub]): ?>
+    <?php foreach ([
+      'off' => ['Desligado', 'Remove todo o tema do site e volta ao visual normal.'],
+      'on' => ['Ligado', 'Fica no ar até você desligar manualmente.'],
+      'auto' => ['Automático', 'Liga e desliga sozinho nas datas abaixo, voltando ao site normal fora do período.'],
+    ] as $m => [$lbl, $sub]): ?>
       <label class="theme-mode<?= $mode === $m ? ' on' : '' ?>">
         <input type="radio" name="mode" value="<?= $m ?>" <?= $mode === $m ? 'checked' : '' ?>>
         <b><?= $lbl ?></b><small><?= $sub ?></small>
