@@ -31,6 +31,16 @@ $lastUsers = q_all('SELECT id, name, email, role, created_at, avatar_color FROM 
 
 admin_header('Dashboard', 'dashboard');
 ?>
+<?php $stAdmin = status_collect(true); ?>
+<?php if (!empty($stAdmin['alerts'])): ?>
+  <div class="alert alert-error" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+    <div>
+      <b>Atenção no Status dos Serviços (<?= count($stAdmin['alerts']) ?>):</b>
+      <?= e($stAdmin['alerts'][0]['msg']) ?><?= count($stAdmin['alerts']) > 1 ? ' (+' . (count($stAdmin['alerts']) - 1) . ' alerta(s))' : '' ?>
+    </div>
+    <a class="btn btn-sm" href="<?= e(url('admin/status.php')) ?>">Ver diagnóstico ›</a>
+  </div>
+<?php endif; ?>
 <?php if (!tmdb_configured()): ?>
   <div class="alert alert-info">Configure a chave da API do TMDB para importar filmes, séries e animes automaticamente. <a href="<?= e(url('admin/configuracoes.php#tmdb')) ?>">Configurar agora ›</a></div>
 <?php endif; ?>
@@ -48,7 +58,7 @@ admin_header('Dashboard', 'dashboard');
 
 <div class="cols">
   <section class="panel">
-    <div class="panel-head"><h2>Status do site</h2></div>
+    <div class="panel-head"><h2>Status do site</h2><a href="<?= e(url('admin/status.php')) ?>">Diagnóstico completo</a></div>
     <div class="status-list">
       <div class="status-item">
         <div><b>Modo manutenção</b><small><?= setting('maintenance') === '1' ? 'Visitantes veem a página de manutenção.' : 'O site está no ar para todos.' ?></small></div>

@@ -15,6 +15,7 @@ function admin_header(string $title, string $active = ''): void
     $pendingReq = req_pending_count();
     $menu = [
         ['dashboard', 'index.php', 'Dashboard', 'grid'],
+        ['status', 'status.php', 'Status', 'activity', status_admin_alert_count()],
         ['conteudos', 'conteudos.php', 'Conteúdos', 'film'],
         ['importar', 'importar.php', 'Importar do TMDB', 'download'],
         ['auto', 'automatico.php', 'Importação automática', 'wrench'],

@@ -220,6 +220,10 @@ switch ($action) {
         sec_hit('report');
         json_out(['ok' => true]);
 
+    case 'status':
+        if (in_int('probe') === 1) status_probe_tv_channels(false, 24);
+        json_out(status_collect(false));
+
     case 'ping':
         json_out(['ok' => true, 'method' => $_SERVER['REQUEST_METHOD'] ?? '']);
 

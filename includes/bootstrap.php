@@ -125,6 +125,7 @@ require_once __DIR__ . '/requests.php';
 require_once __DIR__ . '/themes.php';
 require_once __DIR__ . '/community.php';
 require_once __DIR__ . '/comments.php';
+require_once __DIR__ . '/status.php';
 
 try {
     db();
@@ -405,5 +406,20 @@ if ((int)setting('db_version', '1') < 20) {
         CONSTRAINT fk_cr_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     set_setting('db_version', '20');
+}
+if ((int)setting('db_version', '1') < 21) {
+    // Incidentes e avisos públicos da página de Status de Serviços
+    q("CREATE TABLE IF NOT EXISTS service_incidents (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        service_key VARCHAR(40) NOT NULL DEFAULT 'site',
+        title VARCHAR(160) NOT NULL,
+        message TEXT NOT NULL,
+        severity ENUM('info','degraded','outage','maintenance','resolved') NOT NULL DEFAULT 'info',
+        active TINYINT(1) NOT NULL DEFAULT 1,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        resolved_at DATETIME NULL,
+        KEY idx_active (active, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    set_setting('db_version', '21');
 }
 refresh_current_user();

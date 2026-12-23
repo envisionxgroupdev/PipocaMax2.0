@@ -1605,4 +1605,82 @@
       }
     });
   }
+
+  // Página pública de Status de Serviços (atualização a cada 30s)
+  var stPage = $('[data-status-page]');
+  if (stPage) {
+    var labels = { operational: ['Operacional', 'ok'], degraded: ['Instável', 'warn'], maintenance: ['Em manutenção', 'info'], outage: ['Fora do ar', 'bad'] };
+    var clockIco = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
+    var okIco = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>';
+    var infoIco = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>';
+    var fmtLat = function (ms) {
+      if (!ms || ms <= 0) return '—';
+      return ms >= 100 ? (ms / 1000).toFixed(2) + 's' : ms + ' ms';
+    };
+
+    var refreshStatus = function (withProbe) {
+      var btn = $('[data-st-refresh]', stPage);
+      if (btn) { btn.disabled = true; btn.classList.add('spinning'); }
+      fetch(api('action=status' + (withProbe ? '&probe=1' : '')), { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (btn) { btn.disabled = false; btn.classList.remove('spinning'); }
+          if (!d || !d.meta) return;
+          var hero = $('.st-hero-card', stPage), ico = $('.st-hero-ico', stPage);
+          if (hero) hero.className = 'st-glass st-hero-card is-' + d.meta.cls;
+          if (ico) ico.className = 'st-hero-ico is-' + d.meta.cls;
+          var hTitle = $('[data-st-hero-title]', stPage);
+          if (hTitle) hTitle.textContent = d.meta.hero;
+          var kOn = $('[data-st-kpi-online]', stPage), kLat = $('[data-st-kpi-lat]', stPage), kUp = $('[data-st-kpi-uptime]', stPage);
+          if (kOn) kOn.textContent = d.online_services + ' / ' + d.total_services;
+          if (kLat && d.tv) {
+            var ms = d.tv.avg_ms > 0 ? d.tv.avg_ms : d.db_ms;
+            kLat.textContent = fmtLat(ms);
+          }
+          if (kUp) kUp.textContent = String(d.uptime_pct).replace(/\.0$/, '') + '%';
+          var stTime = $('[data-st-time]', stPage);
+          if (stTime && d.checked_time) stTime.textContent = d.checked_time;
+
+          var nBox = $('[data-st-notices]', stPage);
+          if (nBox) {
+            nBox.innerHTML = d.note
+              ? '<div class="st-glass st-notice-banner is-info"><span class="st-pill is-info">' + infoIco + ' Aviso</span><p>' + esc(d.note) + '</p></div>'
+              : '';
+            nBox.hidden = !d.note;
+          }
+
+          var svBox = $('[data-st-services]', stPage);
+          if (svBox && d.services) {
+            var sevCls = { degraded: 'warn', outage: 'bad', maintenance: 'info', info: 'info' };
+            svBox.innerHTML = d.services.map(function (sv) {
+              var m = labels[sv.status] || labels.operational;
+              var svSec = fmtLat(sv.latency_ms);
+              var isSlow = sv.status !== 'operational' || sv.latency_ms >= 500;
+              var inc = sv.incident;
+              var iCls = inc ? (sevCls[inc.severity] || 'info') : '';
+              var incHtml = inc
+                ? '<div class="st-svc-notice is-' + iCls + '"><div class="st-svc-notice-head"><strong>' + esc(inc.title) + '</strong></div>' +
+                  '<p>' + esc(inc.message).replace(/\n/g, '<br>') + '</p></div>'
+                : '';
+              var bars = (sv.bars || []).map(function (b) {
+                return '<div class="st-bar-item is-' + esc(b.cls) + '" title="' + esc(b.tip) + '"></div>';
+              }).join('');
+              var foot = sv.bars && sv.bars.length
+                ? '<div class="st-bars-grid">' + bars + '</div><div class="st-bars-footer"><span>' + esc(sv.bars[0].dm) + '</span><span>Últimos 7 dias</span><span>Hoje (' + esc(sv.bars[sv.bars.length - 1].dm) + ')</span></div>'
+                : '';
+              return '<article class="st-service-item' + (inc ? ' has-notice is-' + iCls : '') + '"><div class="st-service-top"><div><h3>' + esc(sv.name) + '</h3>' +
+                '<p class="st-service-sub"><span>' + esc(sv.group || '') + '</span> • ' + esc(sv.summary) + '</p></div>' +
+                '<div class="st-service-meta"><span class="st-lat ' + (isSlow ? 'is-amber' : 'is-green') + '">' + clockIco + ' ' + esc(svSec) + '</span>' +
+                '<span class="st-pill is-' + m[1] + '">' + (sv.status === 'operational' ? okIco : infoIco) + ' ' + m[0] + '</span></div></div>' + incHtml + foot + '</article>';
+            }).join('');
+          }
+          if (withProbe) toast('Status atualizado!');
+        }).catch(function () { if (btn) { btn.disabled = false; btn.classList.remove('spinning'); } });
+    };
+    var rfBtn = $('[data-st-refresh]', stPage);
+    if (rfBtn) rfBtn.addEventListener('click', function () { refreshStatus(true); });
+    setInterval(function () {
+      if (!document.hidden) refreshStatus(false);
+    }, 30000);
+  }
 })();

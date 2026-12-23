@@ -10,6 +10,7 @@
       <a href="<?= e(page_url('animes')) ?>">Animes</a>
       <a href="<?= e(page_url('tv')) ?>">TV Online</a>
       <a href="<?= e(page_url('pedidos')) ?>">Pedidos</a>
+      <a href="<?= e(page_url('status')) ?>">Status</a>
       <?php if (!current_user()): ?><a href="<?= e(page_url('cadastro')) ?>">Criar conta</a><?php endif; ?>
     </nav>
     <?= tg_render('footer') ?>

@@ -35,6 +35,7 @@ require __DIR__ . '/includes/header.php';
 <div class="container page">
   <div class="page-head">
     <h1><span class="live-pill">● AO VIVO</span> TV Online <small><?= $totalCh ?> canais</small></h1>
+    <a class="btn btn-sm btn-glass" href="<?= e(page_url('status')) ?>"><?= icon('activity') ?> Status dos canais</a>
   </div>
   <?php if ($categories): ?>
   <div class="chips">
