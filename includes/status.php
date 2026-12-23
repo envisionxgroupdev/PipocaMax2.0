@@ -295,12 +295,13 @@ function status_probe_tv_channels(bool $force = false, int $limit = 36): array
             continue;
         }
         $res = status_probe_url((string)$ch['url'], 4);
-        $state = $res['ok'] ? 'online' : ($res['code'] === 403 || $res['code'] === 429 ? 'degraded' : 'offline');
+        // HTTP 403/429 em cURL costuma ser proteção anti-bot/Referer do player que abre normalmente no navegador;
+        // só marca falha real quando o canal está fora do ar (404, 410, 5xx ou erro de conexão/DNS).
+        $isSoftBlock = in_array((int)$res['code'], [403, 429], true);
+        $state = ($res['ok'] || $isSoftBlock) ? 'online' : 'offline';
         if ($state === 'online') {
             $online++;
             if ($res['ms'] > 0) { $latSum += $res['ms']; $latCount++; }
-        } elseif ($state === 'degraded') {
-            $degraded++;
         } else {
             $offline++;
         }
@@ -339,14 +340,17 @@ function status_run_deep_check(): array
         $siteStatus['ms'] = max($siteStatus['ms'], $r['ms']);
     }
 
-    // 2. TV Online (/tv acessível + canais ativos sem 404/offline)
+    // 2. TV Online (/tv e /canal acessíveis + canais ativos sem 404/offline)
     $tv = status_probe_tv_channels(true, 48);
     $tvPage = status_probe_local_page('tv.php', 'tv');
-    if (!$tvPage['ok']) {
-        $tvStatus = ['ok' => false, 'ms' => $tvPage['ms'], 'msg' => $tvPage['error']];
-    } elseif ($tv['offline'] > 0 || $tv['degraded'] > 0) {
-        $badTv = (int)$tv['offline'] + (int)$tv['degraded'];
-        $tvStatus = ['ok' => false, 'ms' => $tv['avg_ms'] ?: $tvPage['ms'], 'msg' => "$badTv canal(is) com erro 404 ou offline"];
+    $sampleCh = q_one("SELECT id, name, slug FROM channels WHERE status = 'active' ORDER BY sort, id LIMIT 1");
+    $chPage = $sampleCh
+        ? status_probe_local_page('canal.php', ltrim(channel_url($sampleCh), '/'))
+        : status_probe_local_page('canal.php');
+    if (!$tvPage['ok'] || !$chPage['ok']) {
+        $tvStatus = ['ok' => false, 'ms' => max($tvPage['ms'], $chPage['ms']), 'msg' => !$tvPage['ok'] ? $tvPage['error'] : $chPage['error']];
+    } elseif ($tv['offline'] > 0) {
+        $tvStatus = ['ok' => false, 'ms' => $tv['avg_ms'] ?: $tvPage['ms'], 'msg' => (int)$tv['offline'] . ' canal(is) com erro 404 ou fora do ar'];
     } else {
         $tvStatus = ['ok' => true, 'ms' => $tv['avg_ms'] ?: $tvPage['ms'], 'msg' => 'Página e canais acessíveis'];
     }
@@ -556,8 +560,11 @@ function status_collect(bool $forAdmin = false): array
             $state = 'maintenance';
         } elseif (is_array($p)) {
             $tvChecked++;
+            $pCode = (int)($p['code'] ?? 0);
             $state = $p['state'] ?? 'online';
-            if ($state === 'online' && $reps >= 2) $state = 'degraded';
+            if ($state === 'degraded' && ($pCode === 403 || $pCode === 429 || $pCode === 0)) {
+                $state = 'online';
+            }
             if ($state === 'online') {
                 $tvOnline++;
                 if (!empty($p['ms'])) { $latSum += (int)$p['ms']; $latN++; }
@@ -567,9 +574,9 @@ function status_collect(bool $forAdmin = false): array
                 $tvOffline++;
             }
         } else {
-            // Ainda não testado via cURL: considera online salvo se tiver múltiplos reportes abertos
-            $state = $reps >= 2 ? 'degraded' : 'online';
-            if ($state === 'online') $tvOnline++; else $tvDegraded++;
+            // Ainda não testado via cURL: considera online até rodar a verificação
+            $state = 'online';
+            $tvOnline++;
         }
 
         $rowOut = [
@@ -745,12 +752,12 @@ function status_collect(bool $forAdmin = false): array
             $alerts[] = ['lvl' => $ovVal === 'outage' ? 'bad' : 'warn', 'msg' => "$ovName está forçado manualmente para \"$ovLbl\".", 'href' => 'admin/status.php'];
         }
     }
+    if ($siteCheckFailed && !$maintOn) $alerts[] = ['lvl' => 'bad', 'msg' => 'Portal Web & Catálogo: ' . ($deep['site']['msg'] ?? 'página com erro 404 ou inacessível'), 'href' => 'admin/status.php'];
     if ($tvOffline > 0) $alerts[] = ['lvl' => 'bad', 'msg' => "$tvOffline canal(is) da TV Online falharam na verificação automática.", 'href' => 'admin/canais.php'];
-    if ($tvDegraded > 0) $alerts[] = ['lvl' => 'warn', 'msg' => "$tvDegraded canal(is) da TV Online estão instáveis ou com múltiplos reportes.", 'href' => 'admin/canais.php'];
-    if ($tvSourceErrors) $alerts[] = ['lvl' => 'bad', 'msg' => count($tvSourceErrors) . ' lista(s) M3U/IPTV apresentaram erro na última importação.', 'href' => 'admin/canais.php#listas'];
+    elseif ($tvCheckFailed) $alerts[] = ['lvl' => 'warn', 'msg' => 'TV Online: ' . ($deep['tv']['msg'] ?? 'página com falha'), 'href' => 'admin/canais.php'];
     if ($playersCheckFailed) $alerts[] = ['lvl' => 'warn', 'msg' => 'Servidores de Vídeo & Players: ' . ($deep['players']['msg'] ?? 'falha ou erro 404 detectado'), 'href' => 'admin/videojs.php'];
-    if ($openPlayerReports24h >= 3) $alerts[] = ['lvl' => 'warn', 'msg' => "$openPlayerReports24h reporte(s) de player aberto(s) nas últimas 24h.", 'href' => 'admin/reportes.php'];
-    if ($logHealth['count_1h'] >= 3) $alerts[] = ['lvl' => 'warn', 'msg' => $logHealth['count_1h'] . ' erro(s) registrado(s) no log PHP na última hora.', 'href' => 'admin/status.php#logs'];
+    if ($tmdbCheckFailed) $alerts[] = ['lvl' => 'warn', 'msg' => 'Motor de Catálogo (TMDB): ' . ($deep['tmdb']['msg'] ?? 'falha ao consultar API'), 'href' => 'admin/configuracoes.php'];
+    if ($commCheckFailed && $dbOk) $alerts[] = ['lvl' => 'warn', 'msg' => 'Contas, Pedidos & Comentários: ' . ($deep['community']['msg'] ?? 'página inacessível'), 'href' => 'admin/status.php'];
 
     $okHist = count(array_filter($history, fn($h) => ($h['s'] ?? '') === 'operational'));
     $uptimePct = $history ? round(($okHist / count($history)) * 100, 1) : 100.0;
