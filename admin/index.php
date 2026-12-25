@@ -41,6 +41,13 @@ admin_header('Dashboard', 'dashboard');
     <a class="btn btn-sm" href="<?= e(url('admin/status.php')) ?>">Ver diagnóstico ›</a>
   </div>
 <?php endif; ?>
+<?php $pendingComments = comments_pending_count(); ?>
+<?php if ($pendingComments > 0): ?>
+  <div class="alert alert-info" style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+    <div><b><?= $pendingComments ?> comentário(s) novo(s) ou pendente(s)</b> aguardando revisão no painel.</div>
+    <a class="btn btn-sm" href="<?= e(url('admin/comentarios.php')) ?>">Ver comentários ›</a>
+  </div>
+<?php endif; ?>
 <?php if (!tmdb_configured()): ?>
   <div class="alert alert-info">Configure a chave da API do TMDB para importar filmes, séries e animes automaticamente. <a href="<?= e(url('admin/configuracoes.php#tmdb')) ?>">Configurar agora ›</a></div>
 <?php endif; ?>

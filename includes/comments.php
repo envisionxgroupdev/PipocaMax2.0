@@ -10,10 +10,35 @@ function comments_enabled(): bool
     return setting('comments_on', '1') === '1';
 }
 
+function comments_admin_seen_id(): int
+{
+    return max(0, (int)setting('comments_admin_seen_id', '0'));
+}
+
+function comments_mark_admin_seen(): void
+{
+    try {
+        $maxId = (int)q_val('SELECT COALESCE(MAX(id), 0) FROM comments');
+        if ($maxId > comments_admin_seen_id()) {
+            set_setting('comments_admin_seen_id', (string)$maxId);
+        }
+    } catch (Throwable $e) {
+    }
+}
+
 function comments_pending_count(): int
 {
     try {
-        return (int)q_val("SELECT COUNT(*) FROM comments WHERE status = 'pending' OR (status = 'visible' AND reports_count > 0)");
+        $seenId = comments_admin_seen_id();
+        return (int)q_val(
+            "SELECT COUNT(*)
+             FROM comments c
+             JOIN users u ON u.id = c.user_id
+             WHERE c.status = 'pending'
+                OR (c.status = 'visible' AND c.reports_count > 0)
+                OR (c.id > ? AND c.status <> 'hidden' AND u.role <> 'admin')",
+            [$seenId]
+        );
     } catch (Throwable $e) {
         return 0;
     }

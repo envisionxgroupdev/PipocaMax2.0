@@ -33,6 +33,11 @@ if (is_post()) {
 $filter = in_str('f', 'all');
 if (!in_array($filter, ['all', 'pending', 'reported', 'hidden'], true)) $filter = 'all';
 
+$seenBefore = comments_admin_seen_id();
+if (!is_post() && $filter === 'all') {
+    comments_mark_admin_seen();
+}
+
 $where = '1=1';
 if ($filter === 'pending') $where = "c.status = 'pending'";
 elseif ($filter === 'reported') $where = "c.reports_count > 0 AND c.status <> 'hidden'";
@@ -104,6 +109,7 @@ admin_header('Comentários', 'comentarios');
               <b><?= e($r['author_name']) ?></b>
               <small class="muted"> (<?= e($r['author_email']) ?>)</small>
               <?php if ($r['author_role'] === 'admin'): ?><span class="pill pill-ok">Admin</span><?php endif; ?>
+              <?php if ((int)$r['id'] > $seenBefore && $r['author_role'] !== 'admin'): ?><span class="pill pill-red">Novo</span><?php endif; ?>
               <?php if ($r['status'] === 'pending'): ?><span class="pill pill-warn">Aguardando</span><?php endif; ?>
               <?php if ($r['status'] === 'hidden'): ?><span class="pill">Oculto</span><?php endif; ?>
               <?php if ((int)$r['reports_count'] > 0): ?><span class="pill pill-warn"><?= (int)$r['reports_count'] ?> denúncia(s)</span><?php endif; ?>
