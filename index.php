@@ -108,10 +108,20 @@ require __DIR__ . '/includes/header.php';
     <button class="row-nav next" aria-label="Próximo">›</button></div>
   </section>
   <?php endif; ?>
+</div>
 
-  <section class="container seo-box-public">
-    <h2>Assistir Filmes Online Grátis, Séries e Animes em HD no <?= e(site_name()) ?></h2>
-    <p>No <b><?= e(site_name()) ?></b> você encontra <a href="<?= e(page_url('lancamentos')) ?>">lançamentos do cinema</a>, <a href="<?= e(page_url('filmes')) ?>">filmes online grátis em HD</a>, <a href="<?= e(page_url('series')) ?>">séries completas</a>, <a href="<?= e(page_url('animes')) ?>">animes dublados e legendados</a> e <a href="<?= e(page_url('tv')) ?>">canais de TV ao vivo</a> para assistir no celular, PC ou Smart TV sem travamentos.</p>
+<div class="container seo-wrap">
+  <section class="seo-box-public">
+    <span class="seo-pill"><?= e(site_name()) ?> • Catálogo HD</span>
+    <h2>Assistir Filmes Online Grátis, Séries e Animes em HD</h2>
+    <p>No <b><?= e(site_name()) ?></b> você encontra lançamentos do cinema, filmes completos em HD, séries e animes dublados e legendados e canais de TV ao vivo no celular, PC ou Smart TV sem travamentos.</p>
+    <div class="seo-chips">
+      <a href="<?= e(page_url('lancamentos')) ?>">Lançamentos</a>
+      <a href="<?= e(page_url('filmes')) ?>">Filmes HD</a>
+      <a href="<?= e(page_url('series')) ?>">Séries Completas</a>
+      <a href="<?= e(page_url('animes')) ?>">Animes</a>
+      <a href="<?= e(page_url('tv')) ?>">TV Ao Vivo</a>
+    </div>
   </section>
 </div>
 

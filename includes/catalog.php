@@ -124,5 +124,18 @@ require __DIR__ . '/header.php';
   <?php else: ?>
     <div class="empty"><?= icon('film', 'ico ico-xl') ?><p>Nenhum título encontrado por aqui ainda.</p></div>
   <?php endif; ?>
+
+  <section class="seo-box-public" style="margin-top:34px;">
+    <span class="seo-pill"><?= e($heading) ?> • <?= e(site_name()) ?></span>
+    <h2>Assistir <?= e($listHeading) ?> Online Grátis em HD Dublado e Legendado</h2>
+    <p>Explore o catálogo completo de <b><?= e(mb_strtolower($listHeading)) ?></b> no <?= e(site_name()) ?> com carregamento rápido em qualquer tela. Filtre por gênero ou ano acima para encontrar exatamente o que assistir agora.</p>
+    <?php if ($genreList): ?>
+      <div class="seo-chips">
+        <?php foreach (array_slice($genreList, 0, 10) as $gn): ?>
+          <a href="<?= e(page_url($pageNames[$catType], 'genero=' . rawurlencode($gn))) ?>"><?= e($gn) ?></a>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </section>
 </div>
 <?php require __DIR__ . '/footer.php'; ?>

@@ -261,10 +261,20 @@ require __DIR__ . '/includes/header.php';
 
 <?= comments_render_section($c, $user) ?>
 
-<section class="container seo-box-public" aria-label="Sobre este título">
-  <h2>Assistir <?= e($c['title']) ?><?= $c['year'] ? ' (' . (int)$c['year'] . ')' : '' ?> Online Grátis Dublado e Legendado</h2>
-  <p>Assista <b><?= e($c['title']) ?></b><?= $c['original_title'] && $c['original_title'] !== $c['title'] ? ' (<i>' . e($c['original_title']) . '</i>)' : '' ?> completo online grátis em HD no <?= e(site_name()) ?>, compatível com celular, computador e Smart TV.<?= $genreItems ? ' Gêneros: ' . e(implode(', ', $genreItems)) . '.' : '' ?></p>
-</section>
+<div class="container seo-wrap">
+  <section class="seo-box-public" aria-label="Sobre este título">
+    <span class="seo-pill"><?= e(type_label($c['type'])) ?> • <?= e(site_name()) ?> HD</span>
+    <h2>Assistir <?= e($c['title']) ?><?= $c['year'] ? ' (' . (int)$c['year'] . ')' : '' ?> Online Grátis Dublado e Legendado</h2>
+    <p>Assista <b><?= e($c['title']) ?></b><?= $c['original_title'] && $c['original_title'] !== $c['title'] ? ' (<i>' . e($c['original_title']) . '</i>)' : '' ?> completo online grátis em alta definição no <?= e(site_name()) ?>, com reprodução otimizada para celular, computador e Smart TV.</p>
+    <?php if ($genreItems): ?>
+      <div class="seo-chips">
+        <?php foreach ($genreItems as $gn): ?>
+          <a href="<?= e(page_url($listPage, 'genero=' . rawurlencode($gn))) ?>"><?= e($gn) ?></a>
+        <?php endforeach; ?>
+      </div>
+    <?php endif; ?>
+  </section>
+</div>
 
 <div class="rows">
   <?= render_row('Você também pode gostar', $similar) ?>

@@ -747,30 +747,43 @@ function render_channel_card(array $ch): string
         . ($ch['category'] ? '<p>' . e($ch['category']) . '</p>' : '') . '</a>';
 }
 
-/** Banner em formato de slide exibido abaixo dos players com avisos úteis ao visitante. */
+/** Banner exclusivo Pipoca Max em formato de slide exibido abaixo dos players. */
 function player_notice_slider(): string
 {
+    $icoShield = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.8-3 8.2-7 9.5C8 19.2 5 15.8 5 11V6z"/><path d="M12 9v4"/><circle cx="12" cy="16" r=".6" fill="currentColor"/></svg>';
+    $icoBolt = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 4 14 11 14 10 22 20 10 13 10 13 2"/></svg>';
+    $icoHeart = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7-4.4-9.2-8.4A5.4 5.4 0 0 1 12 6.4a5.4 5.4 0 0 1 9.2 5.7C19 16.1 12 20.5 12 20.5z"/></svg>';
+
     return '<div class="pm-notice-slider" data-notice-slider role="region" aria-label="Avisos importantes">'
         . '<div class="pm-notice-viewport">'
         . '<div class="pm-notice-track" data-notice-track>'
-        . '<div class="pm-notice-slide is-blue">'
-        . '<strong>SOBRE PROPAGANDAS +18</strong>'
-        . '<p>Não temos controle, são de <b>empresas externas</b>. Feche a propaganda e volte para o <b>site oficial</b>.</p>'
+        . '<div class="pm-notice-slide is-crimson">'
+        . '<span class="pm-notice-ico">' . $icoShield . '</span>'
+        . '<div class="pm-notice-copy">'
+        . '<strong>AVISO SOBRE ANÚNCIOS DE TERCEIROS</strong>'
+        . '<p>Os players usam servidores externos e podem abrir propagandas ao clicar. Caso abra outra aba, basta fechá-la e seguir assistindo no <b>Pipoca Max</b>.</p>'
         . '</div>'
-        . '<div class="pm-notice-slide is-orange">'
-        . '<strong>CLOUDFLARE WARP</strong>'
-        . '<p><b>PARE DE VACILAR!</b> Sua internet pode bloquear seu acesso aqui. Instale agora: <a href="https://one.one.one.one/" target="_blank" rel="noopener noreferrer">clique aqui</a></p>'
         . '</div>'
-        . '<div class="pm-notice-slide is-green">'
-        . '<strong>APOIE O PROJETO</strong>'
-        . '<p>Nunca pediremos doações. Nos ajude divulgando com seus amigos!</p>'
+        . '<div class="pm-notice-slide is-cyan">'
+        . '<span class="pm-notice-ico">' . $icoBolt . '</span>'
+        . '<div class="pm-notice-copy">'
+        . '<strong>PLAYER TRAVANDO OU BLOQUEADO?</strong>'
+        . '<p>Algumas operadoras bloqueiam servidores de vídeo. Ative o DNS gratuito <b>1.1.1.1 (WARP)</b> para liberar na hora: <a href="https://one.one.one.one/" target="_blank" rel="noopener noreferrer">Baixar 1.1.1.1 ›</a></p>'
+        . '</div>'
+        . '</div>'
+        . '<div class="pm-notice-slide is-gold">'
+        . '<span class="pm-notice-ico">' . $icoHeart . '</span>'
+        . '<div class="pm-notice-copy">'
+        . '<strong>CURTIU O PIPOCA MAX?</strong>'
+        . '<p>Todo o catálogo é gratuito e sem mensalidade. <b>Compartilhe com seus amigos</b> e ajude a nossa comunidade a crescer!</p>'
+        . '</div>'
         . '</div>'
         . '</div>'
         . '</div>'
         . '<div class="pm-notice-dots" role="tablist" aria-label="Alternar aviso">'
-        . '<button type="button" class="is-active" data-notice-dot="0" aria-label="Aviso 1: Sobre propagandas +18" aria-selected="true"></button>'
-        . '<button type="button" data-notice-dot="1" aria-label="Aviso 2: Cloudflare WARP" aria-selected="false"></button>'
-        . '<button type="button" data-notice-dot="2" aria-label="Aviso 3: Apoie o projeto" aria-selected="false"></button>'
+        . '<button type="button" class="is-active" data-notice-dot="0" aria-label="Aviso 1: Sobre anúncios externos" aria-selected="true"></button>'
+        . '<button type="button" data-notice-dot="1" aria-label="Aviso 2: Acesso rápido sem bloqueios" aria-selected="false"></button>'
+        . '<button type="button" data-notice-dot="2" aria-label="Aviso 3: Compartilhe o Pipoca Max" aria-selected="false"></button>'
         . '</div>'
         . '</div>';
 }
