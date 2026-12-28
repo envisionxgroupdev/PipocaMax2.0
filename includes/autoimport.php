@@ -118,7 +118,8 @@ function run_autoimport(?int $limit = null, int $maxSeconds = 50, bool $force = 
             // Página toda já existia: avança para a próxima; chegou no fim: volta ao começo
             if ($found === 0 || count($list['results']) === 0) {
                 if ($byYear) {
-                    $maxPages = min((int)$list['total_pages'], max(1, (int)setting('auto_year_pages', '10')));
+                    $cfgPages = max(1, min(500, (int)setting('auto_year_pages', '500')));
+                    $maxPages = min(max(1, (int)$list['total_pages']), $cfgPages);
                     if ($page >= $maxPages) {
                         $year--;
                         $page = 1;
@@ -197,6 +198,21 @@ function auto_year_progress(): array
     $out = [];
     foreach (['year_movie', 'year_tv', 'year_anime'] as $k) {
         $out[$k] = (int)($cursor[$k]['y'] ?? $t);
+    }
+    return $out;
+}
+
+/** Progresso detalhado [ano, página] de cada fila por ano */
+function auto_year_pages_progress(): array
+{
+    $cursor = json_decode((string)setting('auto_cursor', '{}'), true) ?: [];
+    [$f, $t] = auto_year_range();
+    $out = [];
+    foreach (['year_movie', 'year_tv', 'year_anime'] as $k) {
+        $out[$k] = [
+            'y' => (int)($cursor[$k]['y'] ?? $t),
+            'p' => max(1, (int)($cursor[$k]['p'] ?? 1)),
+        ];
     }
     return $out;
 }

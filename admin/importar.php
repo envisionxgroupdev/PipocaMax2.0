@@ -2,13 +2,27 @@
 require __DIR__ . '/_init.php';
 
 $aba = in_str('aba', 'falta');
-if ($aba === 'listas') $aba = 'falta';
+if ($aba === 'listas') $aba = 'ano';
 $q = in_str('q');
 $kind = in_str('kind', 'movie') === 'tv' ? 'tv' : 'movie';
 $list = in_str('lista', 'now_playing');
-$page = max(1, in_int('p', 1));
+$page = max(1, min(500, in_int('p', 1)));
+
+// Parâmetros do Explorador por Ano (estilo Duoplay)
+$yType = in_str('tipo', 'movie');
+if (!in_array($yType, ['movie', 'series', 'anime'], true)) $yType = 'movie';
+$yKind = $yType === 'movie' ? 'movie' : 'tv';
+$yYear = isset($_GET['ano']) ? max(0, min((int)date('Y') + 1, in_int('ano', (int)date('Y')))) : (int)date('Y');
+$yGenre = max(0, in_int('genero', 0));
+$ySort = in_str('ordem', 'popularity.desc');
+if (!in_array($ySort, ['popularity.desc', 'vote_count.desc', 'vote_average.desc', 'release_desc'], true)) $ySort = 'popularity.desc';
+$yVotes = max(0, in_int('votos', 0));
+$onlyMissing = in_str('faltam') === '1';
+
 $results = [];
 $totalPages = 1;
+$totalResults = 0;
+$genres = [];
 $error = '';
 
 $lists = [
@@ -29,6 +43,21 @@ if (tmdb_configured() && $aba === 'buscar') {
     } catch (Throwable $e) {
         $error = $e->getMessage();
     }
+} elseif (tmdb_configured() && $aba === 'ano') {
+    try {
+        $genres = tmdb_genres($yKind);
+        $what = ['movie' => 'movie', 'series' => 'tv', 'anime' => 'anime'][$yType];
+        $r = tmdb_discover_year($what, $yYear, $page, [
+            'genre' => $yGenre,
+            'sort' => $ySort,
+            'min_votes' => $yVotes,
+        ]);
+        $results = $r['results'];
+        $totalPages = $r['total_pages'];
+        $totalResults = (int)($r['total_results'] ?? count($results));
+    } catch (Throwable $e) {
+        $error = $e->getMessage();
+    }
 }
 
 $existing = [];
@@ -39,8 +68,21 @@ if ($results) {
         $existing[$r['tmdb_id'] . '-' . ($r['type'] === 'movie' ? 'movie' : 'tv')] = $r['id'];
     }
 }
-$qs = http_build_query(array_filter(['aba' => 'buscar', 'q' => $q, 'kind' => $q ? $kind : null, 'lista' => $q ? null : $list]));
-$self = url('admin/importar.php') . ($qs ? '?' . $qs : '');
+if ($aba === 'ano') {
+    $qs = http_build_query([
+        'aba' => 'ano',
+        'tipo' => $yType,
+        'ano' => $yYear,
+        'genero' => $yGenre ?: null,
+        'ordem' => $ySort !== 'popularity.desc' ? $ySort : null,
+        'votos' => $yVotes ?: null,
+        'faltam' => $onlyMissing ? '1' : null,
+    ]);
+    $self = url('admin/importar.php') . '?' . $qs;
+} else {
+    $qs = http_build_query(array_filter(['aba' => 'buscar', 'q' => $q, 'kind' => $q ? $kind : null, 'lista' => $q ? null : $list]));
+    $self = url('admin/importar.php') . ($qs ? '?' . $qs : '');
+}
 
 admin_header('Importar do TMDB', 'importar');
 ?>
@@ -53,6 +95,7 @@ admin_header('Importar do TMDB', 'importar');
 <?php else: ?>
 
 <div class="tabs mb big-tabs">
+  <a class="<?= $aba === 'ano' ? 'active' : '' ?>" href="<?= e(url('admin/importar.php?aba=ano')) ?>"><?= icon('film') ?> Explorar por Ano</a>
   <a class="<?= $aba === 'falta' ? 'active' : '' ?>" href="<?= e(url('admin/importar.php')) ?>"><?= icon('download') ?> Importar o que falta</a>
   <a class="<?= $aba === 'buscar' ? 'active' : '' ?>" href="<?= e(url('admin/importar.php?aba=buscar')) ?>"><?= icon('search') ?> Buscar e escolher</a>
   <a class="<?= $aba === 'massa' ? 'active' : '' ?>" href="<?= e(url('admin/importar.php?aba=massa')) ?>"><?= icon('download') ?> Em massa (lista de nomes)</a>
@@ -143,6 +186,149 @@ admin_header('Importar do TMDB', 'importar');
     </div>
   </details>
 </section>
+
+<?php elseif ($aba === 'ano'):
+  $yearListKey = ['movie' => 'year_movie', 'series' => 'year_tv', 'anime' => 'year_anime'][$yType];
+  $onSitePage = 0; $missingPage = 0;
+  foreach ($results as $r) {
+      $k = $r['tmdb_id'] . '-' . ($yKind === 'tv' ? 'tv' : 'movie');
+      if (isset($existing[$k])) $onSitePage++; else $missingPage++;
+  }
+?>
+<section class="panel" style="margin-bottom:16px;">
+  <div class="panel-head">
+    <h2>Explorar catálogo completo por ano</h2>
+    <span class="muted small">Veja o pôster de cada título, identifique o que falta e importe com 1 clique</span>
+  </div>
+  <form class="year-exp-filters" method="get" id="year-exp-form">
+    <input type="hidden" name="aba" value="ano">
+    <label class="field"><span>Tipo</span>
+      <select name="tipo">
+        <option value="movie" <?= $yType === 'movie' ? 'selected' : '' ?>>Filmes</option>
+        <option value="series" <?= $yType === 'series' ? 'selected' : '' ?>>Séries</option>
+        <option value="anime" <?= $yType === 'anime' ? 'selected' : '' ?>>Animes</option>
+      </select>
+    </label>
+    <label class="field"><span>Ano</span>
+      <select name="ano">
+        <option value="0" <?= $yYear === 0 ? 'selected' : '' ?>>Todos os anos</option>
+        <?php for ($yy = (int)date('Y') + 1; $yy >= 1950; $yy--): ?>
+          <option value="<?= $yy ?>" <?= $yYear === $yy ? 'selected' : '' ?>><?= $yy ?></option>
+        <?php endfor; ?>
+      </select>
+    </label>
+    <label class="field"><span>Gênero</span>
+      <select name="genero">
+        <option value="0">Todos os gêneros</option>
+        <?php foreach ($genres as $g): ?>
+          <option value="<?= (int)$g['id'] ?>" <?= $yGenre === (int)$g['id'] ? 'selected' : '' ?>><?= e($g['name']) ?></option>
+        <?php endforeach; ?>
+      </select>
+    </label>
+    <label class="field"><span>Ordenar por</span>
+      <select name="ordem">
+        <option value="popularity.desc" <?= $ySort === 'popularity.desc' ? 'selected' : '' ?>>Mais populares</option>
+        <option value="vote_count.desc" <?= $ySort === 'vote_count.desc' ? 'selected' : '' ?>>Mais votados</option>
+        <option value="vote_average.desc" <?= $ySort === 'vote_average.desc' ? 'selected' : '' ?>>Melhor nota</option>
+        <option value="release_desc" <?= $ySort === 'release_desc' ? 'selected' : '' ?>>Mais recentes</option>
+      </select>
+    </label>
+    <label class="field"><span>Votos no TMDB</span>
+      <select name="votos">
+        <option value="0" <?= $yVotes === 0 ? 'selected' : '' ?>>Todos (catálogo máximo)</option>
+        <option value="5" <?= $yVotes === 5 ? 'selected' : '' ?>>5+ votos</option>
+        <option value="20" <?= $yVotes === 20 ? 'selected' : '' ?>>20+ votos</option>
+      </select>
+    </label>
+    <div class="year-exp-go">
+      <label class="check"><input type="checkbox" name="faltam" value="1" <?= $onlyMissing ? 'checked' : '' ?>> Só os que faltam</label>
+      <button class="btn btn-red"><?= icon('search') ?> Filtrar</button>
+    </div>
+  </form>
+  <div class="year-quick-pills">
+    <span class="muted small">Atalhos:</span>
+    <?php foreach ([date('Y'), date('Y') - 1, date('Y') - 2, date('Y') - 3, date('Y') - 4, 2020, 2015, 2010, 2000, 0] as $qy): ?>
+      <a class="chip-btn <?= $yYear === $qy ? 'active' : '' ?>" href="<?= e(url('admin/importar.php?aba=ano&tipo=' . $yType . '&ano=' . $qy . ($yGenre ? '&genero=' . $yGenre : '') . ($yVotes ? '&votos=' . $yVotes : '') . ($onlyMissing ? '&faltam=1' : ''))) ?>">
+        <?= $qy === 0 ? 'Todos' : $qy ?>
+      </a>
+    <?php endforeach; ?>
+  </div>
+</section>
+
+<?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
+
+<?php if ($results): ?>
+  <div class="year-summary-strip">
+    <div>
+      <b><?= number_format($totalResults, 0, ',', '.') ?></b> título(s) no TMDB
+      • Página <b><?= $page ?></b> de <b><?= $totalPages ?></b>
+      • Nesta página: <span class="pill pill-ok"><?= $onSitePage ?> no site</span>
+      <span class="pill pill-warn"><?= $missingPage ?> faltando</span>
+    </div>
+    <div class="year-bulk-range" data-year-bulk
+         data-list="<?= e($yearListKey) ?>"
+         data-type="<?= e($yType) ?>"
+         data-year="<?= $yYear ?>"
+         data-genre="<?= $yGenre ?>"
+         data-sort="<?= e($ySort) ?>"
+         data-votes="<?= $yVotes ?>"
+         data-total-pages="<?= $totalPages ?>">
+      <span>Pág.</span>
+      <input type="number" id="ye-from" min="1" max="<?= $totalPages ?>" value="<?= $page ?>">
+      <span>até</span>
+      <input type="number" id="ye-to" min="1" max="<?= $totalPages ?>" value="<?= min($totalPages, $page + 4) ?>">
+      <button type="button" class="btn btn-red" id="year-import-all"><?= icon('download') ?> Importar tudo (pág. selecionadas)</button>
+    </div>
+  </div>
+
+  <div class="import-bar">
+    <label class="check"><input type="checkbox" data-check-all="sel"> Selecionar faltantes</label>
+    <label class="check"><input type="checkbox" id="sel-release"> Marcar como lançamento</label>
+    <label class="check"><input type="checkbox" id="sel-featured"> Colocar em destaque</label>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-left:auto;">
+      <button type="button" class="btn" id="sel-start"><?= icon('download') ?> Importar selecionados</button>
+      <button type="button" class="btn btn-red" id="year-import-page" <?= $missingPage === 0 ? 'disabled' : '' ?>><?= icon('download') ?> Importar faltantes desta página (<?= $missingPage ?>)</button>
+    </div>
+  </div>
+
+  <?php $visibleCount = 0; ?>
+  <div class="tmdb-grid">
+    <?php foreach ($results as $r):
+        $has = $existing[$r['tmdb_id'] . '-' . ($yKind === 'tv' ? 'tv' : 'movie')] ?? null;
+        if ($onlyMissing && $has) continue;
+        $visibleCount++; ?>
+      <div class="tmdb-item<?= $has ? ' has' : '' ?>" data-tmdb="<?= (int)$r['tmdb_id'] ?>">
+        <label class="tmdb-poster">
+          <img loading="lazy" src="<?= e(img($r['poster'], 'w185')) ?>" alt="">
+          <?php if (!$has): ?><input type="checkbox" name="sel[]" value="<?= (int)$r['tmdb_id'] ?>" class="tmdb-check"><?php endif; ?>
+          <?php if ($has): ?><span class="tmdb-has">✓ No site</span><?php else: ?><span class="tmdb-missing">Falta</span><?php endif; ?>
+          <?php if ($r['rating']): ?><span class="tmdb-rating">★ <?= e($r['rating']) ?></span><?php endif; ?>
+        </label>
+        <div class="tmdb-info">
+          <b title="<?= e($r['title']) ?>"><?= e($r['title']) ?></b>
+          <small><?= e($r['year'] ?: '—') ?> • ID <?= (int)$r['tmdb_id'] ?></small>
+          <input type="hidden" data-type value="<?= e($yType) ?>">
+          <?php if ($has): ?>
+            <a class="btn btn-sm" href="<?= e(url('admin/conteudo.php?id=' . $has)) ?>">Editar</a>
+          <?php else: ?>
+            <button type="button" class="btn btn-sm btn-red" data-import-one>Importar</button>
+          <?php endif; ?>
+        </div>
+      </div>
+    <?php endforeach; ?>
+  </div>
+  <?php if ($onlyMissing && $visibleCount === 0): ?>
+    <div class="panel center muted" style="margin-top:14px;">Todos os 20 títulos desta página já estão no site! Avance para a próxima página abaixo.</div>
+  <?php endif; ?>
+  <div class="year-bottom-bar">
+    <?= paginate($totalPages * 20, 20, $page, $self) ?>
+    <?php if ($missingPage > 0): ?>
+      <button type="button" class="btn btn-red" data-year-import-page-dup><?= icon('download') ?> Importar tudo desta página (<?= $missingPage ?>)</button>
+    <?php endif; ?>
+  </div>
+<?php elseif (!$error): ?>
+  <div class="panel center muted">Nenhum título encontrado para esse filtro.</div>
+<?php endif; ?>
 
 <?php else: ?>
 <form class="filterbar big" method="get">

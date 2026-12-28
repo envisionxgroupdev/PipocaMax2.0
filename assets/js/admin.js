@@ -115,7 +115,7 @@
       }).catch(function () { err++; log('err', '✕ <b>' + escH(it.label || it.item) + '</b> <small>falha de conexão</small>'); })
         .then(function () { done++; update(); return worker(); });
     };
-    Promise.all([worker(), worker()]).then(finish);
+    Promise.all([worker(), worker(), worker()]).then(finish);
   }
 
   // Aba "Em massa"
@@ -566,6 +566,62 @@
   $$('[data-import-one]').forEach(function (b) {
     b.addEventListener('click', function () { runQueue(collect([b.closest('.tmdb-item')]), flags()); });
   });
+
+  // Explorador por Ano: importar todos os faltantes da página atual ou um intervalo de páginas
+  var impPageFn = function () {
+    var items = $$('.tmdb-item:not(.has)');
+    if (!items.length) { alert('Todos os títulos desta página já estão no site!'); return; }
+    runQueue(collect(items), flags());
+  };
+  var yPageBtn = document.getElementById('year-import-page');
+  if (yPageBtn) yPageBtn.addEventListener('click', impPageFn);
+  $$('[data-year-import-page-dup]').forEach(function (b) { b.addEventListener('click', impPageFn); });
+
+  var yAllBtn = document.getElementById('year-import-all');
+  var yBox = document.querySelector('[data-year-bulk]');
+  if (yAllBtn && yBox) {
+    yAllBtn.addEventListener('click', function () {
+      var maxPg = Math.max(1, +yBox.dataset.totalPages || 1);
+      var from = Math.max(1, Math.min(maxPg, +document.getElementById('ye-from').value || 1));
+      var to = Math.max(from, Math.min(maxPg, +document.getElementById('ye-to').value || from));
+      if (to - from > 49) {
+        if (!confirm('Você escolheu ' + (to - from + 1) + ' páginas (até ' + ((to - from + 1) * 20) + ' títulos). Deseja continuar?')) return;
+      }
+      yAllBtn.disabled = true;
+      var origTxt = yAllBtn.innerHTML;
+      yAllBtn.textContent = 'Lendo páginas ' + from + '–' + to + '…';
+      var pages = [], items = [], seen = {};
+      for (var p = from; p <= to; p++) pages.push(p);
+      pages.reduce(function (pr, pg) {
+        return pr.then(function () {
+          yAllBtn.textContent = 'Lendo pág. ' + pg + '/' + to + '…';
+          return ajax('list', {
+            list: yBox.dataset.list,
+            year: yBox.dataset.year,
+            genre: yBox.dataset.genre,
+            sort: yBox.dataset.sort,
+            min_votes: yBox.dataset.votes,
+            page: pg
+          }, 'GET').then(function (j) {
+            (j.results || []).forEach(function (r) {
+              if (r.in_site || seen[r.tmdb_id]) return;
+              seen[r.tmdb_id] = true;
+              items.push({ item: String(r.tmdb_id), type: yBox.dataset.type, label: r.title });
+            });
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        yAllBtn.disabled = false;
+        yAllBtn.innerHTML = origTxt;
+        if (!items.length) { alert('Todos os títulos dessas páginas já estão no site!'); return; }
+        runQueue(items, flags());
+      }).catch(function () {
+        yAllBtn.disabled = false;
+        yAllBtn.innerHTML = origTxt;
+        alert('Falha ao consultar as páginas do TMDB. Tente um intervalo menor.');
+      });
+    });
+  }
 
   /* ===== "Puxar dados do TMDB" no cadastro ===== */
   var ts = document.querySelector('[data-tmdb-search]');

@@ -130,23 +130,55 @@ function tmdb_list(string $list, int $page = 1): array
     return ['results' => $out, 'total_pages' => min(500, (int)($data['total_pages'] ?? 1))];
 }
 
+/** Lista oficial de gêneros do TMDB em pt-BR (com cache de 24h). */
+function tmdb_genres(string $kind): array
+{
+    $kind = $kind === 'tv' ? 'tv' : 'movie';
+    if (!tmdb_configured()) return [];
+    return cache_remember('tmdb_genres_' . $kind, 86400, function () use ($kind) {
+        try {
+            $d = tmdb_request('genre/' . $kind . '/list');
+            return array_values(array_filter($d['genres'] ?? [], fn($g) => !empty($g['id']) && !empty($g['name'])));
+        } catch (Throwable $e) {
+            return [];
+        }
+    });
+}
+
 /**
- * Títulos mais populares de um ano. $what: movie | tv | anime | anime_movie
+ * Títulos de um ano (ou todos os anos se $year <= 0). $what: movie | tv | anime | anime_movie
  */
-function tmdb_discover_year(string $what, int $year, int $page = 1): array
+function tmdb_discover_year(string $what, int $year, int $page = 1, array $opts = []): array
 {
     $isTv = in_array($what, ['tv', 'anime'], true);
-    $params = ['page' => $page, 'sort_by' => 'popularity.desc', 'include_adult' => 'false', 'vote_count.gte' => 20];
-    if ($isTv) {
-        $params['first_air_date_year'] = $year;
-    } else {
-        $params['primary_release_year'] = $year;
+    $sortMap = [
+        'popularity.desc' => 'popularity.desc',
+        'vote_count.desc' => 'vote_count.desc',
+        'vote_average.desc' => 'vote_average.desc',
+        'release_desc' => $isTv ? 'first_air_date.desc' : 'primary_release_date.desc',
+    ];
+    $sort = $sortMap[$opts['sort'] ?? 'popularity.desc'] ?? 'popularity.desc';
+    $defaultVotes = $what === 'anime' || $what === 'anime_movie'
+        ? min(5, max(0, (int)setting('auto_min_votes', '5')))
+        : max(0, (int)setting('auto_min_votes', '5'));
+    $minVotes = isset($opts['min_votes']) ? max(0, (int)$opts['min_votes']) : $defaultVotes;
+
+    $params = ['page' => $page, 'sort_by' => $sort, 'include_adult' => 'false'];
+    if ($minVotes > 0) {
+        $params['vote_count.gte'] = $minVotes;
+    } elseif ($sort === 'vote_average.desc') {
+        $params['vote_count.gte'] = 10; // evita notas 10.0 com 1 voto ao ordenar por nota
     }
+    if ($year > 0) {
+        $params[$isTv ? 'first_air_date_year' : 'primary_release_year'] = $year;
+    }
+    $genre = max(0, (int)($opts['genre'] ?? 0));
     if ($what === 'anime' || $what === 'anime_movie') {
-        $params += ['with_genres' => '16', 'with_original_language' => 'ja'];
-        $params['vote_count.gte'] = 5;
-    } elseif ($what === 'tv') {
-        $params['without_genres'] = '10767,10763,10764'; // sem talk show, jornal e reality
+        $params['with_genres'] = $genre > 0 && $genre !== 16 ? '16,' . $genre : '16';
+        $params['with_original_language'] = 'ja';
+    } else {
+        if ($genre > 0) $params['with_genres'] = (string)$genre;
+        if ($what === 'tv') $params['without_genres'] = '10767,10763,10764'; // sem talk show, jornal e reality
     }
     $data = tmdb_request('discover/' . ($isTv ? 'tv' : 'movie'), $params);
     $out = [];
@@ -163,7 +195,11 @@ function tmdb_discover_year(string $what, int $year, int $page = 1): array
             'date' => $date,
         ];
     }
-    return ['results' => $out, 'total_pages' => min(500, (int)($data['total_pages'] ?? 1))];
+    return [
+        'results' => $out,
+        'total_pages' => min(500, max(1, (int)($data['total_pages'] ?? 1))),
+        'total_results' => (int)($data['total_results'] ?? count($out)),
+    ];
 }
 
 /** Fontes do "Importar o que falta" por tipo: chave => [rótulo, lista] */

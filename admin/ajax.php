@@ -148,14 +148,35 @@ try {
             json_out($r);
 
         case 'list':
-            // IDs de uma página de lista do TMDB (para importação em massa)
+            // IDs de uma página de lista do TMDB (para explorador por ano e importação em massa)
             $ln = in_str('list');
+            $page = max(1, in_int('page', 1));
             if (in_array($ln, ['year_movie', 'year_tv', 'year_anime'], true)) {
-                $r = tmdb_discover_year(['year_movie' => 'movie', 'year_tv' => 'tv', 'year_anime' => 'anime'][$ln], in_int('year', (int)date('Y')), max(1, in_int('page', 1)));
+                $what = ['year_movie' => 'movie', 'year_tv' => 'tv', 'year_anime' => 'anime'][$ln];
+                $opts = [
+                    'genre' => in_int('genre', 0),
+                    'sort' => in_str('sort', 'popularity.desc'),
+                ];
+                if (isset($_GET['min_votes']) || isset($_POST['min_votes'])) {
+                    $opts['min_votes'] = max(0, in_int('min_votes', 0));
+                }
+                $r = tmdb_discover_year($what, in_int('year', (int)date('Y')), $page, $opts);
+                $isMovieList = $ln === 'year_movie';
             } else {
-                $r = tmdb_list($ln, max(1, in_int('page', 1)));
+                $r = tmdb_list($ln, $page);
+                $isMovieList = !in_array($ln, ['popular_tv', 'on_air', 'top_rated_tv', 'trending_tv', 'anime'], true);
             }
-            json_out(['results' => $r['results'], 'total_pages' => $r['total_pages']]);
+            $ids = array_values(array_filter(array_map(fn($x) => (int)($x['tmdb_id'] ?? 0), $r['results'] ?? [])));
+            $have = [];
+            if ($ids) {
+                $in = implode(',', array_fill(0, count($ids), '?'));
+                $typeCond = $isMovieList ? "type = 'movie'" : "type <> 'movie'";
+                foreach (q_all("SELECT id, tmdb_id FROM contents WHERE $typeCond AND tmdb_id IN ($in)", $ids) as $row) {
+                    $have[(int)$row['tmdb_id']] = (int)$row['id'];
+                }
+            }
+            $resultsOut = array_map(fn($x) => $x + ['in_site' => isset($have[(int)$x['tmdb_id']])], $r['results'] ?? []);
+            json_out(['results' => $resultsOut, 'total_pages' => $r['total_pages'], 'total_results' => $r['total_results'] ?? count($resultsOut)]);
 
         case 'import_one':
             if (!is_post()) json_out(['error' => 'Método inválido'], 405);

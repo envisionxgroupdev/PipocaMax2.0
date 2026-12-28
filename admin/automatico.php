@@ -35,7 +35,9 @@ if (is_post()) {
         }
         set_setting('auto_year_from', (string)$yf);
         set_setting('auto_year_to', (string)$yt);
-        set_setting('auto_year_pages', (string)max(1, min(50, in_int('year_pages', 10))));
+        set_setting('auto_year_pages', (string)max(1, min(500, in_int('year_pages', 500))));
+        $mv = in_int('min_votes', 5);
+        set_setting('auto_min_votes', (string)(in_array($mv, [0, 5, 20], true) ? $mv : 5));
         set_setting('auto_mode', in_str('mode') === 'visits' ? 'visits' : 'cron');
         flash('success', setting('auto_enabled') === '1' ? 'Importação automática ligada.' : 'Configurações salvas (importação automática desligada).');
     } elseif ($action === 'run') {
@@ -78,7 +80,25 @@ admin_header('Importação automática', 'auto');
     <small><?= $enabled ? "Até $perRun título(s) a cada $interval min • cerca de " . number_format($perRun * $runsPerDay, 0, ',', '.') . ' por dia, até acabar o que é novo' : 'Ligue abaixo para o site começar a publicar sozinho.' ?>
       <?= $last ? ' • Última vez: ' . e(time_ago(date('Y-m-d H:i:s', $last))) : '' ?></small>
   </div>
-  <button type="button" class="btn btn-red" id="auto-run" data-per="<?= $perRun ?>" <?= tmdb_configured() ? '' : 'disabled' ?>><?= icon('download') ?> Rodar agora</button>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a class="btn" href="<?= e(url('admin/importar.php?aba=ano')) ?>"><?= icon('search') ?> Explorar por ano (ver o que falta)</a>
+    <button type="button" class="btn btn-red" id="auto-run" data-per="<?= $perRun ?>" <?= tmdb_configured() ? '' : 'disabled' ?>><?= icon('download') ?> Rodar agora</button>
+  </div>
+</div>
+
+<?php
+  $dbCounts = ['movie' => 0, 'series' => 0, 'anime' => 0];
+  foreach (q_all('SELECT type, COUNT(*) AS n FROM contents GROUP BY type') as $cr) {
+      if (isset($dbCounts[$cr['type']])) $dbCounts[$cr['type']] = (int)$cr['n'];
+  }
+  $ypFull = auto_year_pages_progress();
+  $minVotes = (int)setting('auto_min_votes', '5');
+?>
+<div class="imp-stats" style="margin-top:0;">
+  <div><b><?= number_format(array_sum($dbCounts), 0, ',', '.') ?></b><span>Total no banco agora</span></div>
+  <div><b><?= number_format($dbCounts['movie'], 0, ',', '.') ?></b><span>Filmes • <?= (int)$ypFull['year_movie']['y'] ?> (pág. <?= (int)$ypFull['year_movie']['p'] ?>)</span></div>
+  <div><b><?= number_format($dbCounts['series'], 0, ',', '.') ?></b><span>Séries • <?= (int)$ypFull['year_tv']['y'] ?> (pág. <?= (int)$ypFull['year_tv']['p'] ?>)</span></div>
+  <div><b><?= number_format($dbCounts['anime'], 0, ',', '.') ?></b><span>Animes • <?= (int)$ypFull['year_anime']['y'] ?> (pág. <?= (int)$ypFull['year_anime']['p'] ?>)</span></div>
 </div>
 
 <div class="cols">
@@ -93,7 +113,7 @@ admin_header('Importação automática', 'auto');
     }
     [$yFrom, $yTo] = auto_year_range();
     $yp = auto_year_progress();
-    $pages = (int)setting('auto_year_pages', '10');
+    $pages = (int)setting('auto_year_pages', '500');
   ?>
   <form method="post" id="auto-form">
     <?= csrf_field() ?><input type="hidden" name="action" value="save">
@@ -126,9 +146,16 @@ admin_header('Importação automática', 'auto');
     </div>
 
     <div class="step-label"><span>3</span> Quantos títulos de cada ano</div>
-    <div class="seg">
-      <?php foreach ([5 => '100', 10 => '200', 25 => '500', 50 => '1.000'] as $pg => $l): ?>
+    <div class="seg" style="flex-wrap:wrap;">
+      <?php foreach ([10 => '200', 25 => '500', 50 => '1.000', 100 => '2.000', 500 => 'Tudo (10 mil/ano)'] as $pg => $l): ?>
         <label><input type="radio" name="year_pages" value="<?= $pg ?>" <?= $pages === $pg ? 'checked' : '' ?>><span><?= $l ?></span></label>
+      <?php endforeach; ?>
+    </div>
+
+    <div class="step-label" style="margin-top:16px"><span>4</span> Filtro mínimo de popularidade (para catálogo completo)</div>
+    <div class="seg" style="flex-wrap:wrap;">
+      <?php foreach ([0 => 'Todos (30 mil+ / máximo)', 5 => '5+ votos (recomendado)', 20 => '20+ votos (só famosos)'] as $mv => $ml): ?>
+        <label><input type="radio" name="min_votes" value="<?= $mv ?>" <?= $minVotes === $mv ? 'checked' : '' ?>><span><?= $ml ?></span></label>
       <?php endforeach; ?>
     </div>
 
