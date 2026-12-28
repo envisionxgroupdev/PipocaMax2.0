@@ -25,7 +25,7 @@ if (!$ch) {
 }
 check_require_login();
 
-if (empty($_SESSION['viewed_ch'][$id])) {
+if ((!function_exists('pm_is_crawler') || !pm_is_crawler()) && session_status() === PHP_SESSION_ACTIVE && empty($_SESSION['viewed_ch'][$id])) {
     q('UPDATE channels SET views = views + 1 WHERE id = ?', [$id]);
     $_SESSION['viewed_ch'][$id] = 1;
 }

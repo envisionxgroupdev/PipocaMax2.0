@@ -251,6 +251,9 @@ function slugify(string $text): string
 /* ---------- CSRF ---------- */
 function csrf_token(): string
 {
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        return '';
+    }
     if (empty($_SESSION['csrf'])) {
         $_SESSION['csrf'] = bin2hex(random_bytes(32));
     }
@@ -346,7 +349,9 @@ function paginate(int $total, int $perPage, int $page, string $baseUrl): string
 /* ---------- Manutenção ---------- */
 function check_maintenance(): void
 {
-    auto_maybe_run_on_visit();
+    if (!function_exists('pm_is_crawler') || !pm_is_crawler()) {
+        auto_maybe_run_on_visit();
+    }
     if (setting('maintenance') === '1' && !is_admin()) {
         http_response_code(503);
         header('Retry-After: 3600');

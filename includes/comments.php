@@ -267,7 +267,11 @@ function comments_render_section(array $content, ?array $user, int $limit = 10):
 {
     if (!comments_enabled()) return '';
     $cid = (int)$content['id'];
-    $data = comments_fetch($cid, $user, 'recent', 0, $limit);
+    try {
+        $data = comments_fetch($cid, $user, 'recent', 0, $limit);
+    } catch (Throwable $e) {
+        return '';
+    }
     $isSeries = $content['type'] !== 'movie';
 
     ob_start(); ?>

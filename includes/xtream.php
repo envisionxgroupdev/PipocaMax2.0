@@ -177,8 +177,11 @@ function xtream_stream_url(string $type, int $streamId, string $extension = 'mp4
 
 function xtream_mapping(): array
 {
+    if (isset($GLOBALS['PM_XTREAM_MAP']) && is_array($GLOBALS['PM_XTREAM_MAP'])) {
+        return $GLOBALS['PM_XTREAM_MAP'];
+    }
     $map = json_decode((string)setting('xtream_mapping', ''), true);
-    return is_array($map) ? $map : [];
+    return $GLOBALS['PM_XTREAM_MAP'] = is_array($map) ? $map : [];
 }
 
 function xtream_cache_dir(): string
@@ -460,6 +463,7 @@ function xtream_sync_catalog(): array
     }
 
     set_setting('xtream_mapping', json_encode($map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    $GLOBALS['PM_XTREAM_MAP'] = $map;
     set_setting('xtream_last_sync', date('Y-m-d H:i:s'));
     set_setting('xtream_sync_meta', json_encode([
         'mode' => $mode,

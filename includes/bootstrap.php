@@ -67,7 +67,24 @@ if (!headers_sent()) {
     header_remove('X-Powered-By');
 }
 
-if (session_status() === PHP_SESSION_NONE) {
+function pm_is_crawler(): bool
+{
+    static $bot = null;
+    if ($bot !== null) return $bot;
+    $ua = strtolower((string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
+    $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+    if ($script === 'sitemap.php' || $script === 'robots.php') {
+        return $bot = empty($_COOKIE['pipocamax']);
+    }
+    if ($ua === '') return $bot = false;
+    return $bot = (bool)preg_match('/googlebot|google-inspectiontool|storebot-google|adsbot-google|mediapartners-google|bingbot|msnbot|applebot|duckduckbot|yandexbot|baiduspider|slurp|facebookexternalhit|whatsapp|telegrambot|twitterbot|discordbot/i', $ua);
+}
+
+$pmHasSessCookie = !empty($_COOKIE['pipocamax']) || !empty($_COOKIE['pm_rem']);
+$pmMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$pmSkipSession = PHP_SAPI !== 'cli' && ($pmMethod === 'GET' || $pmMethod === 'HEAD') && !$pmHasSessCookie && pm_is_crawler();
+
+if (!$pmSkipSession && session_status() === PHP_SESSION_NONE) {
     ini_set('session.gc_maxlifetime', '28800');
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
@@ -85,6 +102,8 @@ if (session_status() === PHP_SESSION_NONE) {
         'samesite' => 'Lax',
     ]);
     session_start();
+} elseif (!isset($_SESSION) || !is_array($_SESSION)) {
+    $_SESSION = [];
 }
 
 // Formulário inteiro enviado "embrulhado" pelo painel (_p), para o firewall da hospedagem não barrar
@@ -367,59 +386,86 @@ if ((int)setting('db_version', '1') < 19) {
     set_setting('db_version', '19');
 }
 if ((int)setting('db_version', '1') < 20) {
-    // Sistema nativo de comentários em filmes, séries e animes
-    q("CREATE TABLE IF NOT EXISTS comments (
-        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-        content_id INT UNSIGNED NOT NULL,
-        episode_id INT UNSIGNED NULL,
-        episode_label VARCHAR(24) NULL,
-        parent_id INT UNSIGNED NULL,
-        user_id INT UNSIGNED NOT NULL,
-        body TEXT NOT NULL,
-        is_spoiler TINYINT(1) NOT NULL DEFAULT 0,
-        status ENUM('visible','pending','hidden') NOT NULL DEFAULT 'visible',
-        likes_count INT UNSIGNED NOT NULL DEFAULT 0,
-        reports_count INT UNSIGNED NOT NULL DEFAULT 0,
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        updated_at DATETIME NULL,
-        KEY idx_content_status (content_id, status, id),
-        KEY idx_parent (parent_id, id),
-        KEY idx_user (user_id, id),
-        CONSTRAINT fk_cmt_content FOREIGN KEY (content_id) REFERENCES contents(id) ON DELETE CASCADE,
-        CONSTRAINT fk_cmt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-    q("CREATE TABLE IF NOT EXISTS comment_likes (
-        comment_id INT UNSIGNED NOT NULL,
-        user_id INT UNSIGNED NOT NULL,
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (comment_id, user_id),
-        CONSTRAINT fk_cl_cmt FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
-        CONSTRAINT fk_cl_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-    q("CREATE TABLE IF NOT EXISTS comment_reports (
-        comment_id INT UNSIGNED NOT NULL,
-        user_id INT UNSIGNED NOT NULL,
-        reason VARCHAR(120) NULL,
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (comment_id, user_id),
-        CONSTRAINT fk_cr_cmt FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE,
-        CONSTRAINT fk_cr_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    // Sistema nativo de comentários em filmes, séries e animes (sem travar por FK em bancos MyISAM/legados)
+    try {
+        q("CREATE TABLE IF NOT EXISTS comments (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            content_id INT UNSIGNED NOT NULL,
+            episode_id INT UNSIGNED NULL,
+            episode_label VARCHAR(24) NULL,
+            parent_id INT UNSIGNED NULL,
+            user_id INT UNSIGNED NOT NULL,
+            body TEXT NOT NULL,
+            is_spoiler TINYINT(1) NOT NULL DEFAULT 0,
+            status ENUM('visible','pending','hidden') NOT NULL DEFAULT 'visible',
+            likes_count INT UNSIGNED NOT NULL DEFAULT 0,
+            reports_count INT UNSIGNED NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NULL,
+            KEY idx_content_status (content_id, status, id),
+            KEY idx_parent (parent_id, id),
+            KEY idx_user (user_id, id),
+            CONSTRAINT fk_cmt_content FOREIGN KEY (content_id) REFERENCES contents(id) ON DELETE CASCADE,
+            CONSTRAINT fk_cmt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e) {
+        try {
+            q("CREATE TABLE IF NOT EXISTS comments (
+                id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                content_id INT UNSIGNED NOT NULL,
+                episode_id INT UNSIGNED NULL,
+                episode_label VARCHAR(24) NULL,
+                parent_id INT UNSIGNED NULL,
+                user_id INT UNSIGNED NOT NULL,
+                body TEXT NOT NULL,
+                is_spoiler TINYINT(1) NOT NULL DEFAULT 0,
+                status ENUM('visible','pending','hidden') NOT NULL DEFAULT 'visible',
+                likes_count INT UNSIGNED NOT NULL DEFAULT 0,
+                reports_count INT UNSIGNED NOT NULL DEFAULT 0,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME NULL,
+                KEY idx_content_status (content_id, status, id),
+                KEY idx_parent (parent_id, id),
+                KEY idx_user (user_id, id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        } catch (Throwable $e2) {}
+    }
+    foreach ([
+        "CREATE TABLE IF NOT EXISTS comment_likes (
+            comment_id INT UNSIGNED NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (comment_id, user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        "CREATE TABLE IF NOT EXISTS comment_reports (
+            comment_id INT UNSIGNED NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            reason VARCHAR(120) NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (comment_id, user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ] as $cmtSql) {
+        try { q($cmtSql); } catch (Throwable $e) {}
+    }
     set_setting('db_version', '20');
 }
 if ((int)setting('db_version', '1') < 21) {
     // Incidentes e avisos públicos da página de Status de Serviços
-    q("CREATE TABLE IF NOT EXISTS service_incidents (
-        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-        service_key VARCHAR(40) NOT NULL DEFAULT 'site',
-        title VARCHAR(160) NOT NULL,
-        message TEXT NOT NULL,
-        severity ENUM('info','degraded','outage','maintenance','resolved') NOT NULL DEFAULT 'info',
-        active TINYINT(1) NOT NULL DEFAULT 1,
-        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        resolved_at DATETIME NULL,
-        KEY idx_active (active, id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    try {
+        q("CREATE TABLE IF NOT EXISTS service_incidents (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            service_key VARCHAR(40) NOT NULL DEFAULT 'site',
+            title VARCHAR(160) NOT NULL,
+            message TEXT NOT NULL,
+            severity ENUM('info','degraded','outage','maintenance','resolved') NOT NULL DEFAULT 'info',
+            active TINYINT(1) NOT NULL DEFAULT 1,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            resolved_at DATETIME NULL,
+            KEY idx_active (active, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    } catch (Throwable $e) {}
     set_setting('db_version', '21');
 }
-refresh_current_user();
+if (session_status() === PHP_SESSION_ACTIVE || !empty($_COOKIE['pm_rem'])) {
+    refresh_current_user();
+}

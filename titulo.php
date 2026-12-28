@@ -33,8 +33,8 @@ if (!$c) {
     exit;
 }
 
-// Conta visualização uma vez por sessão
-if (empty($_SESSION['viewed'][$id])) {
+// Conta visualização uma vez por sessão (pula robôs de busca para não gerar escrita no banco em rajadas)
+if ((!function_exists('pm_is_crawler') || !pm_is_crawler()) && session_status() === PHP_SESSION_ACTIVE && empty($_SESSION['viewed'][$id])) {
     q('UPDATE contents SET views = views + 1 WHERE id = ?', [$id]);
     $_SESSION['viewed'][$id] = 1;
 }
