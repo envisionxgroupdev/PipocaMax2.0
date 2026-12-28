@@ -91,10 +91,31 @@ $preloadHero = $c['backdrop'] ?: $c['poster'];
 $noindex = $c['status'] !== 'published';
 $listName = type_label($c['type'], true);
 $listPage = ['movie' => 'filmes', 'series' => 'series', 'anime' => 'animes'][$c['type']];
+$genreItems = $c['genres'] ? array_values(array_filter(array_map('trim', explode(',', (string)$c['genres'])))) : [];
+$firstGenreName = $genreItems[0] ?? '';
+$metaKeywords = implode(', ', array_filter([
+    'assistir ' . $c['title'] . ' online',
+    $c['title'] . ($c['year'] ? ' ' . (int)$c['year'] : ''),
+    $c['title'] . ' dublado',
+    $c['title'] . ' legendado',
+    'assistir ' . mb_strtolower($listName) . ' online gratis',
+    $c['genres'] ?: null,
+    site_name(),
+]));
+$trail = [['Início', site_url()], [$listName, site_url(page_url($listPage))]];
+if ($firstGenreName !== '') {
+    $trail[] = [$firstGenreName, site_url(page_url($listPage, 'genero=' . rawurlencode($firstGenreName)))];
+}
+$trail[] = [$c['title'], $canonical];
 $jsonLd = [
-    schema_page('ItemPage', $canonical, $pageTitle, $metaDescription, ['@id' => $canonical . '#titulo']),
+    schema_page('ItemPage', $canonical, $pageTitle, $metaDescription, ['@id' => $canonical . '#titulo'], [
+        'datePublished' => schema_iso_date($c['created_at'] ?? null),
+        'dateModified' => schema_iso_date($c['updated_at'] ?? null, $c['created_at'] ?? null),
+        'primaryImageOfPage' => $metaImage,
+    ]),
     schema_title($c, $canonical, $isMovie ? [] : $seasons, $episodesBySeason ?? []),
-    schema_breadcrumb([['Início', site_url()], [$listName, site_url(page_url($listPage))], [$c['title'], $canonical]]),
+    schema_watch_video($c, $canonical),
+    schema_breadcrumb($trail),
 ];
 $active = $c['type'];
 $bodyClass = 'has-hero';
@@ -108,7 +129,7 @@ require __DIR__ . '/includes/header.php';
     <div class="detail-info">
       <?php if ($c['logo']): ?>
         <img class="hero-logo" src="<?= e(img($c['logo'], 'w500')) ?>" alt="<?= e($c['title']) ?>">
-        <h1 class="sr-only"><?= e($c['title']) ?></h1>
+        <h1 class="sr-only">Assistir <?= e($c['title']) ?><?= $c['year'] ? ' (' . (int)$c['year'] . ')' : '' ?> Online</h1>
       <?php else: ?>
         <h1 class="hero-title"><?= e($c['title']) ?></h1>
       <?php endif; ?>
@@ -122,7 +143,13 @@ require __DIR__ . '/includes/header.php';
         <?php if ($isMovie && $c['runtime']): ?><span><?= e(format_runtime((int)$c['runtime'])) ?></span><?php endif; ?>
         <?php if (!$isMovie && $seasons): ?><span><?= count($seasons) ?> temporada<?= count($seasons) > 1 ? 's' : '' ?></span><?php endif; ?>
       </div>
-      <?php if ($c['genres']): ?><p class="genres"><?= e($c['genres']) ?></p><?php endif; ?>
+      <?php if ($genreItems): ?>
+        <p class="genres">
+          <?php foreach ($genreItems as $gi => $gn): ?>
+            <?= $gi > 0 ? ' • ' : '' ?><a href="<?= e(page_url($listPage, 'genero=' . rawurlencode($gn))) ?>"><?= e($gn) ?></a>
+          <?php endforeach; ?>
+        </p>
+      <?php endif; ?>
       <p class="detail-overview"><?= nl2br(e($c['overview'] ?: 'Sinopse não disponível.')) ?></p>
       <div class="hero-actions">
         <a class="btn btn-white" href="#assistir" data-scroll><?= icon('play') ?> Assistir</a>
@@ -233,6 +260,11 @@ require __DIR__ . '/includes/header.php';
 </div>
 
 <?= comments_render_section($c, $user) ?>
+
+<section class="container seo-box-public" aria-label="Sobre este título">
+  <h2>Assistir <?= e($c['title']) ?><?= $c['year'] ? ' (' . (int)$c['year'] . ')' : '' ?> Online Grátis Dublado e Legendado</h2>
+  <p>Assista <b><?= e($c['title']) ?></b><?= $c['original_title'] && $c['original_title'] !== $c['title'] ? ' (<i>' . e($c['original_title']) . '</i>)' : '' ?> completo online grátis em HD no <?= e(site_name()) ?>, compatível com celular, computador e Smart TV.<?= $genreItems ? ' Gêneros: ' . e(implode(', ', $genreItems)) . '.' : '' ?></p>
+</section>
 
 <div class="rows">
   <?= render_row('Você também pode gostar', $similar) ?>

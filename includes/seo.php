@@ -7,20 +7,30 @@
 function seo_templates_default(): array
 {
     return [
-        'movie_title'  => 'Assistir {titulo} Online Gratis (Filme HD) - {site}',
-        'movie_desc'   => 'Assistir {titulo} ({ano}) online grátis em HD, dublado e legendado. {sinopse}',
-        'series_title' => 'Assistir {titulo} Online Gratis (Serie HD) - {site}',
-        'series_desc'  => 'Assistir {titulo} online grátis em HD, todas as temporadas e episódios, dublado e legendado. {sinopse}',
-        'anime_title'  => 'Assistir {titulo} Online Gratis (Anime HD) - {site}',
-        'anime_desc'   => 'Assistir {titulo} online grátis em HD, todos os episódios, dublado e legendado. {sinopse}',
-        'channel_title' => 'Assistir {canal} Ao Vivo Online Gratis (TV HD) - {site}',
-        'channel_desc' => 'Assistir {canal} ao vivo online grátis em HD no {site}.',
-        'list_title'   => '{lista} Online Gratis{pagina} - {site}',
-        'list_desc'    => '{lista} para assistir online grátis em HD, dublados e legendados, no {site}.',
-        'tv_title'     => 'TV Online Gratis - Canais Ao Vivo{pagina} - {site}',
-        'tv_desc'      => 'Assista canais de TV ao vivo online grátis em HD no {site}.',
-        'other_title'  => '{pagina_nome} - {site}',
+        'movie_title'   => 'Assistir {titulo} ({ano}) Online Grátis Dublado e Legendado - {site}',
+        'movie_desc'    => 'Assistir {titulo} ({ano}) online grátis em HD, dublado e legendado no {site}. Veja sinopse, avaliação, trailer e player completo: {sinopse}',
+        'series_title'  => 'Assistir {titulo} ({ano}) Online Grátis - Todas as Temporadas - {site}',
+        'series_desc'   => 'Assistir {titulo} online grátis em HD, {temporadas} dubladas e legendadas no {site}. {sinopse}',
+        'anime_title'   => 'Assistir {titulo} ({ano}) Online Grátis - Todos os Episódios - {site}',
+        'anime_desc'    => 'Assistir {titulo} online grátis em HD, episódios completos legendados e dublados no {site}. {sinopse}',
+        'channel_title' => 'Assistir {canal} Ao Vivo Online Grátis em HD - {site}',
+        'channel_desc'  => 'Assistir {canal} ao vivo online grátis em HD sem travamentos no {site}.',
+        'list_title'    => 'Assistir {lista} Online Grátis em HD Dublado e Legendado{pagina} - {site}',
+        'list_desc'     => 'Assista {lista} online grátis em HD, dublados e legendados, com lançamentos atualizados todos os dias no {site}.',
+        'tv_title'      => 'TV Online Grátis - Assistir Canais Ao Vivo em HD{pagina} - {site}',
+        'tv_desc'       => 'Assista canais de TV aberta e fechada ao vivo online grátis em HD no {site}.',
+        'other_title'   => '{pagina_nome} - {site}',
     ];
+}
+
+function seo_home_title_default(): string
+{
+    return 'Assistir Filmes Online Grátis, Séries e Animes em HD - ' . site_name();
+}
+
+function seo_home_desc_default(): string
+{
+    return 'Assistir filmes online grátis em HD, séries completas, lançamentos do cinema e animes dublados e legendados sem travamentos no ' . site_name() . '.';
 }
 
 function seo_tpl(string $key): string

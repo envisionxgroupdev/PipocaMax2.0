@@ -4,11 +4,15 @@ require_once __DIR__ . '/icons.php';
 if (!empty($fullTitle)) {
     $pageTitle = $fullTitle; // já montado pelo modelo de SEO
 } else {
-    $pageTitle = isset($pageTitle) && $pageTitle ? seo_fill(seo_tpl('other_title'), ['pagina_nome' => $pageTitle]) : (setting('seo_home_title') ?: site_name() . ' - ' . setting('site_description'));
+    $pageTitle = isset($pageTitle) && $pageTitle ? seo_fill(seo_tpl('other_title'), ['pagina_nome' => $pageTitle]) : (setting('seo_home_title') ?: seo_home_title_default());
 }
-$metaDescription = trim(preg_replace('/\s+/', ' ', (string)($metaDescription ?? setting('site_description'))));
+$rawDesc = trim(preg_replace('/\s+/', ' ', (string)($metaDescription ?? setting('site_description'))));
+$metaDescription = ($rawDesc === '' || $rawDesc === 'Filmes Online - Series Online - Animes Online')
+    ? seo_home_desc_default()
+    : $rawDesc;
+$metaKeywords = trim((string)($metaKeywords ?? ''));
 $canonical = $canonical ?? null;
-$metaImage = ($metaImage ?? null) ?: (setting('seo_og_image') ?: null);
+$metaImage = ($metaImage ?? null) ?: (setting('seo_og_image') ?: site_url(url('assets/img/logo-512.png')));
 $ogType = $ogType ?? 'website';
 $noindex = $noindex ?? false;
 $jsonLd = $jsonLd ?? [];
@@ -30,7 +34,9 @@ $nav = [
 <meta name="theme-color" content="#0b0b0b">
 <title><?= e($pageTitle) ?></title>
 <meta name="description" content="<?= e(mb_strimwidth($metaDescription, 0, 160, '…')) ?>">
-<?php if ($noindex): ?><meta name="robots" content="noindex, follow"><?php else: ?><meta name="robots" content="index, follow, max-image-preview:large"><?php endif; ?>
+<?php if ($metaKeywords !== ''): ?><meta name="keywords" content="<?= e($metaKeywords) ?>"><?php endif; ?>
+<meta name="author" content="<?= e(site_name()) ?>">
+<?php if ($noindex): ?><meta name="robots" content="noindex, follow"><?php else: ?><meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"><?php endif; ?>
 <?php if ($canonical): ?><link rel="canonical" href="<?= e($canonical) ?>"><?php endif; ?>
 <meta property="og:site_name" content="<?= e(site_name()) ?>">
 <meta property="og:locale" content="pt_BR">
@@ -38,8 +44,12 @@ $nav = [
 <meta property="og:title" content="<?= e($pageTitle) ?>">
 <meta property="og:description" content="<?= e(mb_strimwidth($metaDescription, 0, 200, '…')) ?>">
 <?php if ($canonical): ?><meta property="og:url" content="<?= e($canonical) ?>"><?php endif; ?>
-<?php if ($metaImage): ?><meta property="og:image" content="<?= e($metaImage) ?>"><?php endif; ?>
+<?php if ($metaImage): ?><meta property="og:image" content="<?= e($metaImage) ?>">
+<meta property="og:image:alt" content="<?= e($pageTitle) ?>"><?php endif; ?>
 <meta name="twitter:card" content="<?= $metaImage ? 'summary_large_image' : 'summary' ?>">
+<meta name="twitter:title" content="<?= e($pageTitle) ?>">
+<meta name="twitter:description" content="<?= e(mb_strimwidth($metaDescription, 0, 200, '…')) ?>">
+<?php if ($metaImage): ?><meta name="twitter:image" content="<?= e($metaImage) ?>"><?php endif; ?>
 <?php if (setting('seo_twitter')): ?><meta name="twitter:site" content="@<?= e(ltrim(setting('seo_twitter'), '@')) ?>"><?php endif; ?>
 <?php if (setting('google_verification')): ?><meta name="google-site-verification" content="<?= e(setting('google_verification')) ?>"><?php endif; ?>
 <?php if (setting('bing_verification')): ?><meta name="msvalidate.01" content="<?= e(setting('bing_verification')) ?>"><?php endif; ?>

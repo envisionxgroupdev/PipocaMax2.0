@@ -26,17 +26,19 @@ $active = 'home';
 $bodyClass = 'has-hero';
 $canonical = site_url();
 $metaImage = $hero ? abs_img($hero[0]['backdrop'], 'w1280') : null;
+$metaKeywords = 'assistir filmes online gratis, filmes hd dublado, series online completas, assistir animes online, lancamentos, tv online ao vivo, ' . site_name();
 $preloadHero = $hero ? $hero[0]['backdrop'] : null;
 $homeList = $releases ?: ($movies ?: $series);
 $jsonLd = [
-    schema_page('WebPage', site_url(), site_name() . ' — ' . (setting('site_description') ?: 'Filmes, séries, animes e TV online'), setting('site_description') ?: null,
-        $homeList ? ['@id' => site_url() . '#destaques'] : null),
-    $homeList ? ['@id' => site_url() . '#destaques'] + schema_item_list(array_slice($homeList, 0, 20), 'Lançamentos') : null,
+    schema_page('WebPage', site_url(), setting('seo_home_title') ?: seo_home_title_default(), setting('site_description') ?: seo_home_desc_default(),
+        $homeList ? ['@id' => site_url() . '#destaques'] : null, ['primaryImageOfPage' => $metaImage]),
+    $homeList ? ['@id' => site_url() . '#destaques'] + schema_item_list(array_slice($homeList, 0, 20), 'Lançamentos e Destaques') : null,
+    schema_breadcrumb([['Início', site_url()]]),
 ];
 require __DIR__ . '/includes/header.php';
 ?>
 
-<h1 class="sr-only"><?= e(site_name()) ?> — <?= e(setting('site_description')) ?></h1>
+<h1 class="sr-only"><?= e(setting('seo_home_title') ?: seo_home_title_default()) ?></h1>
 <?php if ($hero): ?>
 <section class="hero" data-hero>
   <?php foreach ($hero as $i => $h): ?>
@@ -106,6 +108,11 @@ require __DIR__ . '/includes/header.php';
     <button class="row-nav next" aria-label="Próximo">›</button></div>
   </section>
   <?php endif; ?>
+
+  <section class="container seo-box-public">
+    <h2>Assistir Filmes Online Grátis, Séries e Animes em HD no <?= e(site_name()) ?></h2>
+    <p>No <b><?= e(site_name()) ?></b> você encontra <a href="<?= e(page_url('lancamentos')) ?>">lançamentos do cinema</a>, <a href="<?= e(page_url('filmes')) ?>">filmes online grátis em HD</a>, <a href="<?= e(page_url('series')) ?>">séries completas</a>, <a href="<?= e(page_url('animes')) ?>">animes dublados e legendados</a> e <a href="<?= e(page_url('tv')) ?>">canais de TV ao vivo</a> para assistir no celular, PC ou Smart TV sem travamentos.</p>
+  </section>
 </div>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

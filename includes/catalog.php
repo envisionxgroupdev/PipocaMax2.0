@@ -72,23 +72,31 @@ $years = cache_remember('years', 1800, fn() => q_all('SELECT DISTINCT year FROM 
 $qs = http_build_query(array_filter(['genero' => $genre, 'ano' => $year ?: null, 'ordem' => $sort !== 'recentes' ? $sort : null]));
 $pageUrl = strtok($_SERVER['REQUEST_URI'], '?') . ($qs ? '?' . $qs : '');
 
-$fullTitle = seo_fill(seo_tpl('list_title'), ['lista' => $heading, 'pagina' => seo_page_suffix($page)]);
+$listHeading = $heading
+    . ($genre !== '' ? ' de ' . $genre : '')
+    . ($year > 0 ? ' de ' . $year : '');
+$fullTitle = seo_fill(seo_tpl('list_title'), ['lista' => $listHeading, 'pagina' => seo_page_suffix($page)]);
 $pageTitle = $fullTitle;
 $pageNames = ['movie' => 'filmes', 'series' => 'series', 'anime' => 'animes', 'release' => 'lancamentos'];
-$canonical = site_url(page_url($pageNames[$catType], $page > 1 ? 'p=' . $page : ''));
-$metaDescription = seo_cut_desc(seo_fill(seo_tpl('list_desc'), ['lista' => $heading]));
-$noindex = ($genre !== '' || $year > 0 || $sort !== 'recentes');
+$canonParams = array_filter(['genero' => $genre ?: null, 'ano' => $year ?: null, 'p' => $page > 1 ? $page : null]);
+$canonical = site_url(page_url($pageNames[$catType], $canonParams ? http_build_query($canonParams) : ''));
+$metaDescription = seo_cut_desc(seo_fill(seo_tpl('list_desc'), ['lista' => $listHeading]));
+$metaKeywords = mb_strtolower($listHeading) . ' online gratis, assistir ' . mb_strtolower($listHeading) . ' hd, ' . mb_strtolower($heading) . ' dublados e legendados, ' . site_name();
+// Permite indexar páginas de categoria/gênero/ano no Google; bloqueia apenas ordenações alternativas ou páginas vazias
+$noindex = ($sort !== 'recentes' || $total === 0);
+$trail = [['Início', site_url()], [$heading, site_url(page_url($pageNames[$catType]))]];
+if ($genre !== '' || $year > 0) $trail[] = [$listHeading, $canonical];
 $jsonLd = [
     schema_page('CollectionPage', $canonical, $pageTitle, $metaDescription, $items ? ['@id' => $canonical . '#lista'] : null),
-    $items ? ['@id' => $canonical . '#lista'] + schema_item_list($items, $heading) : null,
-    schema_breadcrumb([['Início', site_url()], [$heading, $canonical]]),
+    $items ? ['@id' => $canonical . '#lista'] + schema_item_list($items, $listHeading) : null,
+    schema_breadcrumb($trail),
 ];
 require __DIR__ . '/header.php';
 ?>
 <div class="container page">
   <?= ad_slot('list_top') ?>
   <div class="page-head">
-    <h1><?= e($heading) ?> <small><?= $total ?> título<?= $total === 1 ? '' : 's' ?></small></h1>
+    <h1><?= e($listHeading) ?> <small><?= $total ?> título<?= $total === 1 ? '' : 's' ?></small></h1>
     <form class="filters" method="get">
       <select name="genero" onchange="this.form.submit()">
         <option value="">Todos os gêneros</option>

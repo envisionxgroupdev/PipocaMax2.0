@@ -147,7 +147,7 @@ admin_header('SEO', 'seo');
   </div>
 
   <h3 class="sub-title">Página inicial</h3>
-  <label class="field"><span>Título da página inicial <em class="muted" data-len></em></span><input name="seo_home_title" maxlength="90" value="<?= e(setting('seo_home_title')) ?>" placeholder="<?= e(site_name() . ' - Filmes, Séries e Animes Online Grátis em HD') ?>" data-seo-field></label>
+  <label class="field"><span>Título da página inicial <em class="muted" data-len></em></span><input name="seo_home_title" maxlength="90" value="<?= e(setting('seo_home_title')) ?>" placeholder="<?= e(seo_home_title_default()) ?>" data-seo-field></label>
   <label class="field"><span>Descrição do site <em class="muted" data-len></em></span><textarea name="site_description" rows="2" maxlength="300" data-seo-field data-kind="desc"><?= e(setting('site_description')) ?></textarea></label>
 
   <?php foreach ($tplLabels as $k => [$label, $tk, $dk, $ex, $ey]): ?>
@@ -243,11 +243,12 @@ admin_header('SEO', 'seo');
   <h2>Dados estruturados (Schema.org)</h2>
   <p class="muted">O site já informa ao Google o que cada página é — automático, nada para configurar:</p>
   <ul class="seo-checks">
-    <li class="ok"><span><?= icon('check') ?></span>Filmes como <b>Movie</b> e séries/animes como <b>TVSeries</b> (com temporadas, episódios, trailer e IMDb)</li>
+    <li class="ok"><span><?= icon('check') ?></span>Filmes como <b>Movie</b> e séries/animes como <b>TVSeries</b> (com temporadas, episódios, <b>AggregateRating</b>, <b>WatchAction</b> e IMDb/TMDB)</li>
+    <li class="ok"><span><?= icon('check') ?></span>Vídeos e trailers como <b>VideoObject</b> com <code>uploadDate</code> ISO-8601 completo</li>
     <li class="ok"><span><?= icon('check') ?></span>Listas como <b>ItemList</b> (formato do carrossel de filmes do Google)</li>
-    <li class="ok"><span><?= icon('check') ?></span>Canais como <b>TelevisionChannel</b></li>
-    <li class="ok"><span><?= icon('check') ?></span><b>Breadcrumbs</b> (Início › Filmes › Nome) e <b>busca do site</b></li>
-    <li class="ok"><span><?= icon('check') ?></span><b>Organization</b> com o logo do site</li>
+    <li class="ok"><span><?= icon('check') ?></span>Canais como <b>TelevisionChannel</b> e <b>BroadcastService</b></li>
+    <li class="ok"><span><?= icon('check') ?></span><b>Breadcrumbs</b> (Início › Filmes › Gênero › Nome) e busca do site (<b>SearchAction</b>)</li>
+    <li class="ok"><span><?= icon('check') ?></span><b>Organization</b> e <b>WebSite</b> com o logo do site</li>
   </ul>
   <h3 class="sub-title">Testar no Google</h3>
   <div class="btn-row">
