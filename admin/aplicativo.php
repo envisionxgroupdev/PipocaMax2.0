@@ -40,6 +40,7 @@ admin_header('App Android (Auto-Update)', 'aplicativo');
       <h2><?= icon('download') ?> Atualização automática do aplicativo Android</h2>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span class="pill <?= $active ? 'pill-ok' : '' ?>"><?= $active ? 'Ativo • v' . e($vName) . ' (' . $vCode . ')' : 'Desativado' ?></span>
+        <a class="btn btn-sm btn-ghost" href="<?= e(page_url('app')) ?>" target="_blank" rel="noopener"><?= icon('external') ?> Ver página de download</a>
         <a class="btn btn-sm btn-ghost" href="<?= e(url('api.php?action=app_update')) ?>" target="_blank" rel="noopener"><?= icon('external') ?> Ver JSON da API</a>
       </div>
     </div>

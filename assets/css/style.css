@@ -1171,3 +1171,320 @@ body.ann-has-bottom { padding-bottom: var(--ann-b, 0px); }
   .seo-box-public h2 { font-size: 15.5px; }
   .seo-box-public p { font-size: 13px; }
 }
+
+/* Página pública de download do App Android (/app) */
+.pm-app-page {
+  padding-top: calc(var(--topx) + 28px);
+  padding-bottom: 52px;
+}
+.pm-app-page .st-back { margin-bottom: 18px; }
+.pm-app-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(260px, .85fr);
+  gap: 34px;
+  align-items: center;
+  padding: 36px 38px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(229, 9, 20, .15) 0%, rgba(20, 20, 24, .96) 45%, rgba(12, 12, 16, .98) 100%);
+  border: 1px solid rgba(255, 255, 255, .09);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .55);
+}
+.pm-app-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--red), transparent);
+}
+.pm-app-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  color: #fca5a5;
+  background: rgba(229, 9, 20, .16);
+  border: 1px solid rgba(229, 9, 20, .38);
+}
+.pm-app-badge .ico { width: 14px; height: 14px; color: var(--red); }
+.pm-app-title {
+  margin: 14px 0 12px;
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 1.08;
+  font-weight: 800;
+  color: #fff;
+}
+.pm-app-sub {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: #c8c8d2;
+  max-width: 600px;
+}
+.pm-app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+.pm-app-dl-btn {
+  height: 48px;
+  padding: 0 26px;
+  font-size: 15.5px;
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(229, 9, 20, .38);
+}
+.pm-app-dl-btn:hover { transform: translateY(-1px); box-shadow: 0 14px 32px rgba(229, 9, 20, .48); }
+.pm-app-dl-disabled {
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .08);
+  color: #a1a1aa;
+  border: 1px solid rgba(255, 255, 255, .12);
+  cursor: not-allowed;
+}
+.pm-app-actions .btn-glass { height: 48px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .12); }
+.pm-app-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-top: 18px;
+  font-size: 13px;
+  color: #a1a1aa;
+}
+.pm-app-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.pm-app-meta .ico { width: 15px; height: 15px; color: var(--red); }
+.pm-app-hint {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(245, 197, 24, .08);
+  border: 1px solid rgba(245, 197, 24, .25);
+  color: #fde68a;
+  font-size: 13px;
+}
+.pm-app-hint a { color: #fff; font-weight: 700; text-decoration: underline; }
+
+/* Mockup visual do celular na página /app */
+.pm-app-visual {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pm-phone-glow {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(229, 9, 20, .38) 0%, transparent 70%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+.pm-phone-mock {
+  position: relative;
+  width: 248px;
+  padding: 9px;
+  border-radius: 30px;
+  background: #0d0d10;
+  border: 2px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .75);
+}
+.pm-phone-notch {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #23232c;
+  z-index: 2;
+}
+.pm-phone-screen {
+  border-radius: 22px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #1b090c 0%, #0b0b0e 52%, #09090b 100%);
+  border: 1px solid rgba(255, 255, 255, .06);
+  padding: 10px 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pm-phone-bar {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 700;
+  color: #b5b5c0;
+}
+.pm-phone-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pm-phone-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: .04em;
+  color: #fff;
+}
+.pm-phone-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fca5a5;
+  background: rgba(229, 9, 20, .2);
+  border: 1px solid rgba(229, 9, 20, .4);
+}
+.pm-phone-card {
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(229, 9, 20, .28), rgba(20, 20, 25, .95));
+  border: 1px solid rgba(229, 9, 20, .35);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pm-phone-tag {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: var(--gold);
+}
+.pm-phone-card strong { font-size: 14px; line-height: 1.25; color: #fff; }
+.pm-phone-card small { font-size: 11px; line-height: 1.45; color: #d4d4d8; }
+.pm-phone-cta {
+  margin-top: 4px;
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 7px;
+  background: var(--red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.pm-phone-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pm-phone-chips span {
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #d4d4d8;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .08);
+}
+.pm-phone-nav {
+  margin: 4px -12px 0;
+  padding: 9px 10px;
+  background: rgba(12, 12, 15, .95);
+  border-top: 1px solid rgba(255, 255, 255, .07);
+  display: flex;
+  justify-content: space-around;
+  font-size: 10px;
+  font-weight: 600;
+  color: #71717a;
+}
+.pm-phone-nav .is-on { color: var(--red); font-weight: 700; }
+
+.pm-app-notes {
+  margin-top: 20px;
+  padding: 18px 24px;
+  border-radius: 14px;
+  background: rgba(20, 20, 24, .92);
+  border: 1px solid rgba(255, 255, 255, .08);
+  text-align: center;
+}
+.pm-app-notes p { margin: 4px auto 0; max-width: 760px; font-size: 14px; color: #d4d4d8; line-height: 1.6; }
+
+.pm-app-features {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.pm-app-feat {
+  padding: 20px 18px;
+  border-radius: 14px;
+  background: rgba(20, 20, 24, .9);
+  border: 1px solid rgba(255, 255, 255, .08);
+  transition: border-color .2s, transform .2s;
+}
+.pm-app-feat:hover { border-color: rgba(229, 9, 20, .42); transform: translateY(-2px); }
+.pm-app-feat-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(229, 9, 20, .14);
+  border: 1px solid rgba(229, 9, 20, .35);
+  color: #ff5c66;
+  margin-bottom: 12px;
+}
+.pm-app-feat h2 { margin: 0 0 6px; font-size: 16px; color: #fff; }
+.pm-app-feat p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #a1a1aa; }
+
+.pm-app-steps {
+  margin-top: 26px;
+  padding: 28px;
+  border-radius: 16px;
+  background: rgba(18, 18, 22, .92);
+  border: 1px solid rgba(255, 255, 255, .08);
+}
+.pm-app-sec-head { text-align: center; margin-bottom: 20px; }
+.pm-app-sec-head h2 { margin: 4px 0 6px; font-size: 22px; color: #fff; }
+.pm-app-sec-head p { margin: 0; font-size: 14px; color: #a1a1aa; }
+.pm-app-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.pm-app-step {
+  padding: 18px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(255, 255, 255, .07);
+}
+.pm-app-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--red);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+.pm-app-step h3 { margin: 0 0 6px; font-size: 15.5px; color: #fff; }
+.pm-app-step p { margin: 0; font-size: 13.5px; line-height: 1.55; color: #b4b4bc; }
+
+@media (max-width: 960px) {
+  .pm-app-hero { grid-template-columns: 1fr; text-align: center; padding: 28px 22px; }
+  .pm-app-sub { margin: 0 auto; }
+  .pm-app-actions, .pm-app-meta { justify-content: center; }
+  .pm-app-features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pm-app-steps-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .pm-app-page { padding-top: calc(var(--topx) + 18px); padding-bottom: 42px; }
+  .pm-app-hero { padding: 22px 16px; gap: 24px; }
+  .pm-app-actions .btn, .pm-app-dl-disabled { width: 100%; }
+  .pm-app-features { grid-template-columns: 1fr; }
+  .pm-app-steps { padding: 20px 16px; }
+}

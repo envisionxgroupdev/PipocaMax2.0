@@ -2,6 +2,7 @@
 Options -Indexes
 DirectoryIndex index.php
 ServerSignature Off
+AddType application/vnd.android.package-archive .apk
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
@@ -31,7 +32,7 @@ ServerSignature Off
   RewriteRule ^canal/([a-z0-9-]+)/?$ canal.php?slug=$1 [L,QSA]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule ^(filmes|series|animes|lancamentos|tv|busca|login|cadastro|conta|minha-lista|pedidos|status)/?$ $1.php [L,QSA]
+  RewriteRule ^(filmes|series|animes|lancamentos|tv|busca|login|cadastro|conta|minha-lista|pedidos|status|app)/?$ $1.php [L,QSA]
 </IfModule>
 
 <FilesMatch "^(config\.php|database\.sql|LEIA-ME\.md)$">

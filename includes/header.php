@@ -25,6 +25,7 @@ $nav = [
     'anime' => [page_url('animes'), 'Animes', 'anime'],
     'tv' => [page_url('tv'), 'TV Online', 'live'],
     'pedidos' => [page_url('pedidos'), 'Pedidos', 'plus'],
+    'app' => [page_url('app'), 'App Android', 'smartphone'],
 ];
 ?><!doctype html>
 <html lang="pt-BR">
